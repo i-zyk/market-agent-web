@@ -1,0 +1,20 @@
+{
+  "name": "@market-agent-web/auth",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "check-types": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@market-agent-web/db": "workspace:*",
+    "better-auth": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@market-agent-web/config": "workspace:*",
+    "typescript": "catalog:"
+  }
+}

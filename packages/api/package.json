@@ -1,0 +1,22 @@
+{
+  "name": "@market-agent-web/api",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "check-types": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@market-agent-web/auth": "workspace:*",
+    "@market-agent-web/db": "workspace:*",
+    "@trpc/client": "catalog:",
+    "@trpc/server": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@market-agent-web/config": "workspace:*",
+    "typescript": "catalog:"
+  }
+}
