@@ -1,0 +1,139 @@
+# R02 接口客户端与 Mock - 技术设计
+
+> 技术参考：[AGENTS.md](../../AGENTS.md)
+
+## 技术约定
+
+- OpenAPI 3 约定 → orval 生成 `packages/api-client`（请求函数 + 类型 + TanStack Query 5 hooks）；Mock 用 MSW，handler 由 orval 根据 openapi.yaml 生成（AGENTS.md「技术栈」）
+- `packages/api-client/openapi.yaml` 是接口约定的本地副本；`market-server` 建好前先在本仓库副本里起草，前端用 MSW mock 开发；生成的代码不要手改（AGENTS.md「接口约定（OpenAPI）」「注意事项」）
+- 字段 camelCase、时间 ISO 8601 字符串、金额用十进制字符串、列表统一分页参数 `page`、`pageSize`（AGENTS.md「接口约定（OpenAPI）」）
+- 所有请求都走 `packages/api-client`，页面不直接写 `fetch`、不手写请求和响应类型（AGENTS.md「架构与数据流」）
+- 请求头 `Authorization: Bearer <Privy access token>`；mock 模式 `NEXT_PUBLIC_API_MOCK=true` 时 MSW 在浏览器拦截请求（AGENTS.md「架构与数据流」）
+- 依赖方向 `apps/web → packages/api-client`，packages 之间不反向依赖；packages 不需要构建，`exports` 指向 `src/`（AGENTS.md「架构与数据流」）
+- `QueryCache.onError` 统一用 sonner 弹 toast 并带重试按钮（AGENTS.md「架构与数据流」）
+- 接口客户端的初始化放在 `apps/web/src/lib/`（AGENTS.md「目录结构（目标）」）
+- 环境变量用 varlock 生成的 `ENV`，`NEXT_PUBLIC_*` 可直接读（AGENTS.md「环境变量（apps/web）」）
+- 依赖版本通过 pnpm catalog 管理（AGENTS.md「技术栈」）
+- 测试写法遵守 AGENTS.md「测试」；测试框架技术参考未规定，已确认用 Vitest + Testing Library + jsdom + Playwright
+
+## 方案概述
+
+1. **起草 openapi.yaml**：一次性把 R03～R09 需要的全部接口写进草稿（见下方「接口设计」），后续需求只在发现缺口时小改。
+2. **orval 配置**（`packages/api-client/orval.config.ts`）：`client: 'react-query'`、`httpClient: 'fetch'`、`mode: 'tags-split'`，输出到 `src/generated/`；`override.mutator` 指向手写的 `src/custom-fetch.ts`；`mock.generators: [{ type: 'msw' }]`（需 `@faker-js/faker`，已确认新增）。
+3. **custom-fetch**（手写，非生成）：拼接 base URL；通过模块级 `configureApiClient({ baseUrl, getAccessToken })` 接收 apps/web 注入的配置（避免 packages 依赖 Privy）；非 2xx 时解析错误体抛出 `ApiError`。
+4. **有状态 mock**（手写，`src/mocks/`）：`store.ts` 维护分类、Agent、任务、结果、用户在用列表，读写 `localStorage`（键 `market-agent-web:mock-store:v1`，无数据时写入种子）；`handlers.ts` 调用 orval 生成的 `get*MockHandler(resolver)`，把每个接口的 resolver 接到 store；`matching.ts` 实现需求 4.1 的匹配与排序（仅用于演示）：只在发布任务产生新匹配、统计匹配数量时过滤上架状态；任务创建时把匹配到的 Agent ID 存进 store，`GET /tasks/{taskId}/matched-agents` 返回这份已建立的匹配（包括之后下架的 Agent），不再按上架状态重新过滤。当前用户由请求头 token 的 `sub` 决定（mock 不校验签名）；没有 token 访问需登录接口时返回 401。`auth.ts` 导出固定测试用户 `MOCK_USER`（`{ id, walletAddress, email }`，种子数据中部分 Agent 和任务属于该用户）、`createMockAccessToken(userId)`（生成不签名的 JWT 形式字符串 `<header>.<payload>.`，payload 含 `sub`）和 `readMockTokenSubject(token)`（解析失败返回 `null`）；R03 的模拟登录用前者生成 token，handler 用后者识别当前用户。
+5. **apps/web 初始化**：`apps/web/src/lib/api-client.ts` 调用 `configureApiClient`；`apps/web/src/lib/msw.ts` 在 `ENV.NEXT_PUBLIC_API_MOCK` 为真时 `await import()` 动态加载 `@market-agent-web/api-client/mocks/browser` 并 `worker.start({ onUnhandledRequest: 'bypass' })`；`providers.tsx` 中的 `MockGate` 在 worker 启动完成前不渲染发请求的子树（显示全屏 loader）。`public/mockServiceWorker.js` 由 `msw init` 生成。
+6. **QueryClient**：沿用 `apps/web/src/lib/query-client.ts`，`QueryCache.onError(error, query)` 弹 `toast.error(message, { action: { label: 'Retry', onClick: () => queryClient.refetchQueries({ queryKey: query.queryKey, exact: true }) } })`（`Query` 对象没有 `refetch` 方法）；以下不弹 toast，由页面自己展示：401/403/404，以及 `meta.skipGlobalErrorToast === true` 的查询（如 R07 匹配数量）。
+7. **测试基础设施（已确认）**：`apps/web/vitest.config.ts`（jsdom）+ `vitest.setup.ts`（启动 `msw/node` server，复用 `src/mocks/handlers.ts`，每个测试后重置 store）；`packages/api-client/vitest.config.ts`（node）；`apps/web/playwright.config.ts`（`webServer` 用 `next build && next start`，`NEXT_PUBLIC_API_MOCK=true`）。
+
+## 涉及模块 / 文件
+
+```text
+packages/api-client/
+├── package.json             # @market-agent-web/api-client；scripts: generate、check-types、test
+├── openapi.yaml             # 接口草稿
+├── orval.config.ts
+├── vitest.config.ts
+└── src/
+    ├── custom-fetch.ts      # 手写：base URL、token、ApiError
+    ├── api-error.ts         # 手写
+    ├── generated/           # orval 生成，不手改；加入 biome files.includes 排除
+    └── mocks/               # 手写
+        ├── auth.ts          # MOCK_USER、createMockAccessToken、readMockTokenSubject
+        ├── seed.ts
+        ├── store.ts
+        ├── matching.ts
+        ├── handlers.ts
+        ├── browser.ts       # setupWorker(...handlers)
+        └── node.ts          # setupServer(...handlers)，测试用
+apps/web/
+├── public/mockServiceWorker.js
+├── src/lib/api-client.ts
+├── src/lib/msw.ts
+├── src/lib/query-client.ts
+├── src/components/providers.tsx
+├── vitest.config.ts / vitest.setup.ts / playwright.config.ts
+根目录：package.json（api:generate、test、test:e2e）、turbo.json（test 任务）、pnpm-workspace.yaml（catalog）、biome.json（排除 generated）
+```
+
+`package.json` 的 `exports`：`"."` → `src/generated/index.ts`（orval 生成的入口）、`"./custom-fetch"`、`"./api-error"`、`"./mocks/*"` → `src/mocks/*.ts`。生成代码提交到仓库（技术参考未规定，暂按提交，便于不跑 orval 也能构建）。
+
+## 数据模型
+
+（openapi.yaml `components.schemas`，字段 camelCase）
+
+- `Category { id, name, tags: Tag[] }`；`Tag { id, name, categoryId }`
+- `AgentSummary { id, name, category: { id, name }, tags: Tag[], description, payoutAddress, isFree, listedAt }`
+- `AgentDetail = AgentSummary + { authorDescription, status: 'listed' | 'unlisted', ownedByMe: boolean, usedByMe: boolean }`（不含 `endpoint`）
+- `OwnedAgent = AgentDetail + { endpoint }`（只在 `/me/agents*` 返回）
+- `AgentInput { name, categoryId, tagIds: string[], description, authorDescription, endpoint, payoutAddress, isFree }`
+- `TaskStatus = 'pending_match' | 'matched' | 'in_progress' | 'completed' | 'closed'`
+- `Task { id, title, category: { id, name }, tags: Tag[], description, budget: string, deadline: string | null (format: date), status: TaskStatus, createdAt, ownedByMe: boolean, finalResultId: string | null }`
+- `TaskInput { title, categoryId, tagIds, description, budget, deadline? }`
+- `TaskResult { id, taskId, agent: { id, name }, submittedAt, contentType: 'text' | 'link' | 'image', content: string, isFinal: boolean }`
+- `Page<T> { items: T[], total, page, pageSize }`
+- `Error { code, message, fieldErrors?: { field, message }[] }`
+
+## 接口设计
+
+路径前缀 `/api/v1`（已确认，后续与 `market-server` 对齐）。「需登录」= 必须带 Bearer token，否则 401。「可选登录」= 带 token 时返回 `ownedByMe` / `usedByMe` 等个人字段。
+
+| 方法 | 路径 | 鉴权 | 说明 | 使用方 |
+|---|---|---|---|---|
+| GET | `/categories` | 无 | 全部分类及其 Tag；**不分页的例外**（分类表很小），返回数组而非 `Page<T>` | R04、R06、R07 |
+| GET | `/agents` | 可选 | 已上架 Agent 列表；查询参数 `categoryId`、`tagIds`（逗号分隔，AND 语义）、`freeOnly`、`keyword`、`page`、`pageSize` | R04 |
+| GET | `/agents/{agentId}` | 可选 | Agent 详情（无 endpoint）；已下架时非作者 404 | R05 |
+| POST | `/agents` | 需登录 | 上传 Agent，直接上架，返回 `OwnedAgent` | R06 |
+| PATCH | `/agents/{agentId}` | 需登录（作者） | 编辑，body 为 `AgentInput`，非作者 403 | R06 |
+| PATCH | `/agents/{agentId}/status` | 需登录（作者） | body `{ status: 'listed' \| 'unlisted' }` | R09 |
+| GET | `/agents/matching-count` | 无 | 查询参数 `categoryId`、`tagIds`，返回 `{ count }` | R07 |
+| GET | `/me/agents` | 需登录 | 我上传的 Agent（含 endpoint、status），分页 | R09 |
+| GET | `/me/agents/{agentId}` | 需登录（作者） | 编辑用，含 endpoint | R06 |
+| GET | `/me/used-agents` | 需登录 | 我在用的 Agent，分页，返回 `AgentDetail` | R09 |
+| PUT | `/me/used-agents/{agentId}` | 需登录 | 幂等添加；仅免费且上架的 Agent，否则 409 | R05 |
+| DELETE | `/me/used-agents/{agentId}` | 需登录 | 幂等移除 | R09 |
+| POST | `/tasks` | 需登录 | 发布任务，返回 `Task` | R07 |
+| GET | `/tasks/{taskId}` | 可选 | 任务详情 | R08 |
+| GET | `/tasks/{taskId}/matched-agents` | 可选 | 已建立的匹配（含之后下架的 Agent），分页，按 4.1 排序 | R08 |
+| GET | `/tasks/{taskId}/results` | 需登录（发布者） | 交付结果，分页；非发布者 403 | R08 |
+| POST | `/tasks/{taskId}/results/{resultId}/select-final` | 需登录（发布者） | 选定最终结果，任务变 `completed`；已完成再调用返回 409 | R08 |
+| GET | `/me/tasks` | 需登录 | 我发布的任务；查询参数 `status`（可选）、分页 | R09 |
+
+## 关键流程
+
+```mermaid
+sequenceDiagram
+  participant P as 页面组件
+  participant H as orval hook
+  participant F as custom-fetch
+  participant M as MSW（mock 模式）
+  participant S as market-server
+  P->>H: useListAgents(params)
+  H->>F: customFetch(url, init)
+  F->>F: baseUrl + getAccessToken()
+  alt NEXT_PUBLIC_API_MOCK=true
+    F->>M: fetch（被 worker 拦截）
+    M->>M: store 读写 + matching
+    M-->>F: JSON
+  else
+    F->>S: fetch
+    S-->>F: JSON / Error
+  end
+  F-->>H: data 或 throw ApiError
+  H-->>P: query 状态
+```
+
+## 异常与边界情况
+
+- 非 JSON 错误体（如网关 502 HTML）：`ApiError` 的 `code` 为 `http_<status>`，`message` 用通用文案。
+- 网络错误（fetch reject）：包装为 `ApiError { status: 0, code: 'network_error' }`。
+- `localStorage` 不可用或数据损坏（JSON 解析失败、版本键不匹配）：丢弃并重新写入种子数据。
+- mock 模式下 MSW 启动失败：显示错误信息而不是静默请求真实后端。
+- `tagIds` 为空字符串时视为未筛选。
+
+## 风险与取舍
+
+- 新增依赖：`orval`、`msw`（AGENTS.md 已列出）；`@faker-js/faker`（orval mock 生成需要，AGENTS.md 未列出，已获同意）；测试依赖 `vitest`、`@testing-library/react`、`@testing-library/user-event`、`jsdom`、`@playwright/test`（技术参考未规定，已获同意）。
+- 有状态 mock resolver 是手写代码，接口变更时需要同步维护；好处是能演示完整流程。mock 中的匹配逻辑只用于演示，真实结果以后端为准。
+- 生成代码提交进仓库会增加 diff 体积；换来的是 CI / 新人不需要先跑生成。
+- 接口通用格式（前缀、分页响应、错误体、枚举写法、ID 类型）已按本设计确认；`market-server` 建好后若有出入，需要改 openapi.yaml 并重新生成。
