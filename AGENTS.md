@@ -1,43 +1,52 @@
 # 项目概览：market-agent-web
 
-项目由 [Better-T-Stack](https://better-t-stack.dev) 生成，生成参数记录在 `bts.jsonc`。这是一个 pnpm + Turborepo 的 monorepo，前后端分离，通过 tRPC 共享端到端类型。
+Web3 Agent 任务派发平台的**前端仓库**：用户发布任务，平台按行业分类和 Tag 把任务派给 Agent，用户选定最终结果后把报酬付给 Agent 作者。需求见 [docs/需求.md](docs/需求.md)。
 
-## 目录结构
+## 仓库划分
+
+| 仓库 | 语言和结构 | 内容 |
+|---|---|---|
+| `market-agent-web`（本仓库） | TypeScript，pnpm + Turborepo monorepo | React 前端、共享 UI 组件、由 OpenAPI 生成的接口客户端、文档站；后期加入智能合约 |
+| `market-server` | Go，单独一个仓库 | 全部后端：HTTP 接口、Privy 鉴权、派单匹配、异步任务、链上事件同步；PostgreSQL |
+
+两个仓库之间只通过 **OpenAPI 接口约定** 连接，本仓库不写任何后端业务逻辑。
+
+## 迁移状态（迁移完成后删除本节）
+
+本仓库最初由 Better-T-Stack 生成（参数见 `bts.jsonc`），带着一套 TS 后端。按照上面的划分，这套后端要移除：
+
+| 待移除 | 原用途 | 由谁替代 |
+|---|---|---|
+| `apps/server` | Hono 后端 | `market-server`（Go） |
+| `packages/api` | tRPC 路由 | OpenAPI + `packages/api-client` |
+| `packages/auth` | Better Auth | Privy |
+| `packages/db` | Prisma + PostgreSQL | `market-server` 自己管理数据库 |
+| `apps/web` 里的 `utils/trpc.ts`、`lib/auth-client.ts`、`/login`、`/dashboard` 和注册/登录表单 | 脚手架示例 | 按需求重写 |
+
+**新代码不要再引用上面任何一项。** 它们在移除之前还在目录里，`pnpm dev` 也还会启动 `apps/server`。
+
+## 目录结构（目标）
 
 ```text
 market-agent-web/
 ├── apps/
-│   ├── web/                  # 前端：Next.js 16（App Router），端口 3001
+│   ├── web/                    # 前端：Next.js 16（App Router），端口 3001
 │   │   └── src/
-│   │       ├── app/          # 路由：/（首页）、/login、/dashboard
-│   │       ├── components/   # 应用组件：header、providers、登录/注册表单、user-menu 等
-│   │       ├── lib/auth-client.ts  # Better Auth React 客户端
-│   │       ├── utils/trpc.ts       # tRPC 客户端 + React Query 的 QueryClient
-│   │       └── env.ts        # varlock 生成，勿手改
-│   ├── server/               # 后端：Hono on Node，端口 3000
-│   │   └── src/
-│   │       ├── index.ts      # 入口：CORS、/api/auth/*、/trpc/*、健康检查 /
-│   │       ├── services.ts   # 创建 db（Prisma）和 auth（Better Auth）单例
-│   │       ├── context.ts    # 为每个 tRPC 请求读取 session，组装 Context
-│   │       ├── env.server.ts # 加载 varlock 并导出 ENV
-│   │       └── env.ts        # varlock 生成，勿手改
-│   └── fumadocs/             # 文档站：Fumadocs + Next.js，端口 4000，与业务无耦合
-│       ├── content/docs/     # MDX 文档内容
-│       └── src/app/          # docs 页面、搜索 API、llms.txt、OG 图
+│   │       ├── app/            # 路由：Agent 市场、Agent 详情、上传 Agent、发布任务、任务详情、个人中心
+│   │       ├── components/     # 只在 web 里用的组件
+│   │       ├── lib/            # Privy、接口客户端等的初始化
+│   │       └── env.ts          # varlock 生成，勿手改
+│   └── fumadocs/               # 文档站：Fumadocs + Next.js，端口 4000，与业务无耦合
 ├── packages/
-│   ├── api/                  # tRPC：initTRPC、publicProcedure、protectedProcedure、appRouter
-│   │   └── src/routers/index.ts   # 所有路由汇总，导出 AppRouter 类型
-│   ├── auth/                 # createAuth(env, db)：Better Auth 配置，导出 Session 类型
-│   ├── db/                   # Prisma 7 + PostgreSQL（@prisma/adapter-pg）
-│   │   ├── prisma/schema/    # 多文件 schema：schema.prisma（generator/datasource）、auth.prisma
-│   │   ├── prisma/generated/ # prisma generate 输出，已 gitignore
-│   │   └── src/index.ts      # createPrismaClient(env)，导出 Database 类型
-│   ├── ui/                   # 共享 shadcn/ui 组件（基于 @base-ui/react）与全局样式
-│   └── config/               # 共享 tsconfig.base.json
-├── turbo.json                # 任务编排：dev/build/check-types/db:*
-├── pnpm-workspace.yaml       # workspace + catalog（统一依赖版本）
-├── biome.json                # Biome / Ultracite 规则
-└── .mcp.json                 # MCP：better-t-stack、context7、shadcn、next-devtools、better-auth
+│   ├── api-client/             # 由 openapi.yaml 生成：请求函数、TS 类型、TanStack Query hooks、MSW mock
+│   │   └── openapi.yaml        # 接口约定的本地副本（见「接口约定」）
+│   ├── ui/                     # 共享 shadcn/ui 组件（基于 @base-ui/react）与全局样式
+│   └── config/                 # 共享 tsconfig.base.json
+├── docs/                       # 需求文档
+├── turbo.json                  # 任务编排
+├── pnpm-workspace.yaml         # workspace + catalog（统一依赖版本）
+├── biome.json                  # Biome / Ultracite 规则
+└── .mcp.json                   # MCP：context7、shadcn、next-devtools 等
 ```
 
 ## 技术栈
@@ -47,13 +56,13 @@ market-agent-web/
 | Monorepo | pnpm workspace（catalog 管理共享版本）、Turborepo |
 | 语言 | TypeScript 6，ESM |
 | 前端 | Next.js 16（Turbopack、`typedRoutes`、React Compiler）、React 19 |
-| 数据请求 | tRPC 11 + `@trpc/tanstack-react-query` + TanStack Query 5 |
+| 接口 | OpenAPI 3 约定 → **orval** 生成 `packages/api-client`（请求函数 + 类型 + TanStack Query 5 hooks） |
+| Mock | **MSW**，handler 由 orval 根据 openapi.yaml 生成 |
+| 登录 | **Privy**（`@privy-io/react-auth`），支持钱包和邮箱登录 |
+| 链上（后期） | wagmi + viem；合约放在 `packages/contracts`（Foundry） |
 | 表单 | TanStack Form、Zod 4 |
 | UI | Tailwind CSS 4、shadcn/ui（`@base-ui/react`）、lucide-react、next-themes、sonner |
-| 后端 | Hono 5、`@hono/node-server`、`@hono/trpc-server`；开发用 tsx watch，构建用 tsdown |
-| 认证 | Better Auth（邮箱 + 密码），Prisma adapter |
-| 数据库 | PostgreSQL、Prisma 7（`prisma-client` generator，ESM 输出） |
-| 环境变量 | varlock（各应用的 `.env.schema` 校验并生成类型化 `env.ts`） |
+| 环境变量 | varlock（`apps/web/.env.schema` 校验并生成类型化 `env.ts`） |
 | 文档 | Fumadocs（MDX） |
 | 代码质量 | Biome + Ultracite |
 
@@ -61,49 +70,63 @@ market-agent-web/
 
 ```text
 浏览器 ──► apps/web (Next.js :3001)
-              │  tRPC httpBatchLink → {NEXT_PUBLIC_SERVER_URL}/trpc   (credentials: include)
-              │  Better Auth client → {NEXT_PUBLIC_SERVER_URL}/api/auth/*
+              │  Privy 登录 → 拿到 access token
+              │  packages/api-client（orval 生成的 hooks）
+              │     请求头 Authorization: Bearer <Privy access token>
               ▼
-          apps/server (Hono :3000)
-              ├─ /api/auth/*  → auth.handler（Better Auth）
-              ├─ /trpc/*      → appRouter（packages/api），createContext 注入 { db, session }
-              └─ /            → "OK"
+          market-server（Go :8080，另一个仓库）
+              │  校验 Privy token（ES256 JWT：iss=privy.io、aud=App ID、exp）
               ▼
-          packages/db (PrismaClient) ──► PostgreSQL
+          PostgreSQL
+
+mock 模式：NEXT_PUBLIC_API_MOCK=true 时，MSW 在浏览器里拦截请求，不需要启动后端
 ```
 
-- **依赖方向**：`apps/web → packages/api（只引类型 AppRouter）、packages/ui`；`apps/server → packages/api、auth、db`；`api → auth、db`；`auth → db`。packages 之间不能反向依赖。
-- **依赖注入**：`packages/db`、`packages/auth` 不直接读环境变量，而是导出工厂函数（`createPrismaClient(env)`、`createAuth(env, db)`），由 `apps/server/src/services.ts` 传入 `ENV` 来创建实例。
-- **鉴权**：session 存在 cookie 里（`sameSite: none`、`secure`、`httpOnly`），跨域时信任 `CORS_ORIGIN`。需要登录的接口用 `protectedProcedure`，没有 session 时抛 `UNAUTHORIZED`。
-- **服务端页面鉴权**：`app/dashboard/page.tsx` 是 Server Component，它带上请求头调用 `authClient.getSession`，未登录就 `redirect("/login")`。
-- **错误提示**：`QueryCache.onError` 统一用 sonner 弹出 toast，并带重试按钮。
-- **packages 不需要构建**：`exports` 直接指向 `src/*.ts` 源码；server 构建时由 tsdown 把 `@market-agent-web/*` 一起打包进去。
+- **前端只做展示和交互**：派单匹配、权限判断、数据校验的最终结果都以后端为准。前端表单校验只是为了体验更好，不能代替后端校验。
+- **所有请求都走 `packages/api-client`**：页面和组件里不直接写 `fetch`，也不手写请求和响应的类型。
+- **依赖方向**：`apps/web → packages/api-client、packages/ui`。packages 之间不能反向依赖，`packages/ui` 不依赖接口。
+- **packages 不需要构建**：`exports` 直接指向 `src/` 源码。
+- **错误提示**：TanStack Query 的 `QueryCache.onError` 统一用 sonner 弹出 toast，并带重试按钮。
+
+## 接口约定（OpenAPI）
+
+- 接口约定的源头是 `market-server` 仓库的 `api/openapi.yaml`，接口由后端维护，文档和实现在同一个 PR 里修改。
+- 本仓库在 `packages/api-client/openapi.yaml` 保存一份副本，按 `market-server` 的 tag 同步，然后用 orval 重新生成代码。生成的代码不要手改。
+- `market-server` 还没建好之前，先在本仓库的副本里起草接口，前端用 MSW mock 开发；后端建好后，把草稿移到 `market-server`，以后以那边为准。
+- 接口字段命名用 camelCase，时间用 ISO 8601 字符串，金额用字符串表示的十进制数（避免浮点误差），列表接口统一分页参数 `page`、`pageSize`。
+
+## 环境变量（apps/web）
+
+| 变量 | 作用 |
+|---|---|
+| `NEXT_PUBLIC_API_URL` | Go 后端地址，本地为 `http://localhost:8080` |
+| `NEXT_PUBLIC_API_MOCK` | `true` 时用 MSW mock，不请求后端 |
+| `NEXT_PUBLIC_PRIVY_APP_ID` | Privy 应用 ID（公开值，不是密钥） |
+
+新增变量时修改 `apps/web/.env.schema`，然后跑 `pnpm env:generate`。代码里用生成的 `ENV`，不要直接读 `process.env`（`NEXT_PUBLIC_*` 除外）。如果变量影响 Turbo 缓存，记得加进 `turbo.json` 的 `globalEnv`。
 
 ## 常见改动
 
-- **新增 API**：在 `packages/api/src/routers/` 下新建 router，在 `routers/index.ts` 的 `appRouter` 里注册。前端用 `useTRPC()` 加 `useQuery` / `useMutation` 调用，类型自动同步。
-- **改数据模型**：在 `packages/db/prisma/schema/` 下新增或修改 `.prisma` 文件，然后跑 `pnpm db:generate`，再跑 `pnpm db:push`（原型阶段）或 `pnpm db:migrate`。
-- **改认证配置**：修改 `packages/auth/src/index.ts`。如果影响表结构，跑 `pnpm auth:generate` 重新生成 `auth.prisma`。
-- **新增环境变量**：修改对应应用的 `.env.schema`，然后跑 `pnpm env:generate`。`packages/db/.env.schema` 从 `apps/server` 导入变量。代码里用生成的 `ENV`，不要直接读 `process.env`（web 的 `NEXT_PUBLIC_*` 除外）。如果变量影响 Turbo 缓存，记得加进 `turbo.json` 的 `globalEnv`。
-- **共享组件**：在项目根目录运行 `npx shadcn@latest add <组件> -c packages/ui`，引用方式是 `@market-agent-web/ui/components/<name>`。只在单个应用里用的组件放在 `apps/web/src/components/`。
+- **新页面**：在 `apps/web/src/app/` 下按路由新建，数据用 `packages/api-client` 生成的 hooks 获取。
+- **接口变更**：先改 openapi.yaml（后端仓库建好后在那边改），同步到 `packages/api-client`，重新生成代码，再改页面。
+- **共享组件**：在项目根目录运行 `npx shadcn@latest add <组件> -c packages/ui`，引用方式是 `@market-agent-web/ui/components/<name>`。只在 web 里用的组件放在 `apps/web/src/components/`。
 
 ## 常用命令
 
 | 命令 | 作用 |
 |---|---|
 | `pnpm install` | 安装依赖；postinstall 会自动跑 varlock codegen |
-| `pnpm db:generate` | 生成 Prisma client。首次启动前、改 schema 后都要跑，否则 server 启动报 `ERR_MODULE_NOT_FOUND` |
-| `pnpm db:push` / `db:migrate` / `db:studio` | 同步表结构 / 创建迁移 / 打开数据库 GUI |
-| `pnpm dev` | 启动全部应用（web 3001、server 3000、fumadocs 4000） |
-| `pnpm dev:web` / `pnpm dev:server` | 只启动单个应用 |
+| `pnpm dev:web` | 只启动前端（3001），日常开发用这个 |
+| `pnpm dev` | 启动全部应用；迁移完成前还会启动旧的 `apps/server` |
 | `pnpm build` / `pnpm check-types` | 构建 / 类型检查 |
 | `pnpm check` / `pnpm fix` | Ultracite 检查 / 自动修复 |
 
 ## 注意事项
 
-- `apps/*/src/env.ts`、`packages/db/src/env.ts` 和 `packages/db/prisma/generated/` 都是自动生成的，不要手改。
+- `apps/*/src/env.ts` 和 `packages/api-client` 里生成的代码都是自动生成的，不要手改。
 - Next.js 16 和 Fumadocs 的 API 可能和训练数据不一样，写代码前先看 `apps/web/AGENTS.md`、`apps/fumadocs/AGENTS.md` 里列的文档。
 - `.env` 文件里有密钥，不要提交。要提交的是 `.env.schema`。
+- 平台不面向中国大陆用户（涉及发币）。
 
 ---
 
