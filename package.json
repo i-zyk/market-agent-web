@@ -16,8 +16,8 @@
     "db:studio": "turbo run db:studio -F @market-agent-web/db --",
     "db:generate": "pnpm --filter @market-agent-web/db db:generate",
     "db:migrate": "turbo run db:migrate -F @market-agent-web/db --",
-    "env:generate": "varlock codegen --path ./apps/web/ && varlock codegen --path ./apps/server/ && varlock codegen --path ./packages/db/",
-    "postinstall": "varlock codegen --path ./apps/web/ && varlock codegen --path ./apps/server/ && varlock codegen --path ./packages/db/",
+    "env:generate": "varlock codegen --path ./apps/web/",
+    "postinstall": "varlock codegen --path ./apps/web/",
     "auth:generate": "cd apps/server && pnpm run auth:generate",
     "check": "ultracite check",
     "fix": "ultracite fix"

@@ -16,6 +16,11 @@ local.db-*
 # Environment variables
 .env
 .env*.local
+# 已移除的旧后端目录：旧 checkout 里可能残留本地 dotenv 密钥文件
+/apps/server/.env*
+/packages/api/.env*
+/packages/auth/.env*
+/packages/db/.env*
 
 # IDEs and editors
 .vscode/*
