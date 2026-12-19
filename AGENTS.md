@@ -274,3 +274,5 @@ Biome 会自动修复大多数格式和常见代码问题。提交前运行 `pnp
 - [2026-12-18][R02] orval 8.54 的 fetch 客户端默认把返回值包成 `{ data, status, headers }`；`orval.config.ts` 须设 `override.fetch.includeHttpResponseReturnType: false`，配合返回裸响应体的 `customFetch` mutator；mutator 文件导出 `ErrorType`/`BodyType` 时生成 hooks 的 `TError` 才是 `ApiError`。
 - [2026-12-18][R02] `customFetch` 遇到 `AbortSignal` 主动取消要原样抛 `AbortError`，不能包装成 `network_error`，否则 TanStack Query 取消查询会被当成失败弹 toast。
 - [2026-12-18][R02] mock 种子数据要保证时间先后自洽（Agent 上架 < 任务创建 < 提交结果），且字段满足 `AgentInput`/`TaskInput` 约束；种子用固定 UUID 与固定时间，便于测试直接断言。
+- [2026-12-18][R02] Node 25+ 有全局 `localStorage`，但未传 `--localstorage-file` 时访问会打印 ExperimentalWarning 且得到 `undefined`；用 `typeof window` 判断后再取 `window.localStorage`，Node 测试里退回纯内存。
+- [2026-12-18][R02] orval 生成的 MSW handler 固定返回成功状态码，resolver 的返回值只当成功响应体；要返回 401/403/404/409 等错误，在 resolver 里 `throw HttpResponse.json(<Error>, { status })`（msw 2.x 会把抛出的 Response 直接作为响应）。
