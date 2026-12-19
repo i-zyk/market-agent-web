@@ -35,7 +35,8 @@
       "!.claude",
       "!.workflow",
       "!apps/web/src/env.ts",
-      "!**/*.md"
+      "!**/*.md",
+      "!packages/api-client/src/generated"
     ]
   },
   "formatter": {

@@ -136,4 +136,7 @@ sequenceDiagram
 - 新增依赖：`orval`、`msw`（AGENTS.md 已列出）；`@faker-js/faker`（orval mock 生成需要，AGENTS.md 未列出，已获同意）；测试依赖 `vitest`、`@testing-library/react`、`@testing-library/user-event`、`jsdom`、`@playwright/test`（技术参考未规定，已获同意）。
 - 有状态 mock resolver 是手写代码，接口变更时需要同步维护；好处是能演示完整流程。mock 中的匹配逻辑只用于演示，真实结果以后端为准。
 - 生成代码提交进仓库会增加 diff 体积；换来的是 CI / 新人不需要先跑生成。
+- **msw 固定在 2.x**（任务 1 实现时确定）：msw 最新版为 3.x，3.0 把 `http`、`HttpResponse` 等从包根移到 `msw/http` 等子入口；orval 8.54 生成的 MSW handler 仍从包根 `msw` 导入，用 3.x 会导致生成代码无法编译。因此 catalog 用 `msw: ^2.15.0`、`orval: ^8.54.0`、`@faker-js/faker: ^10.6.0`；以后 orval 支持 msw 3 再升级。
+- **不允许 msw 的 postinstall**（任务 1 实现时确定）：pnpm 默认拦截依赖的构建脚本，未声明时 `pnpm install` 报 `ERR_PNPM_IGNORED_BUILDS`。msw 的 postinstall 只用于按 `msw.workerDirectory` 同步 `mockServiceWorker.js`，在 `pnpm-workspace.yaml` 的 `allowBuilds` 里设为 `msw: false`，不执行第三方脚本；`apps/web/public/mockServiceWorker.js` 由任务 5 的 `msw init` 生成并提交，升级 msw 时重新运行 `msw init`。
+- **`check-types` 脚本在任务 3.1 加入**（任务 1 实现时确定）：任务 1 只建骨架，包内还没有 `.ts` 源文件，`tsc --noEmit` 会报 TS18003（No inputs were found），导致根目录 `pnpm check-types` 失败；所以等第一个源文件（`src/api-error.ts`）出现时再加 `check-types` 脚本。
 - 接口通用格式（前缀、分页响应、错误体、枚举写法、ID 类型）已按本设计确认；`market-server` 建好后若有出入，需要改 openapi.yaml 并重新生成。
