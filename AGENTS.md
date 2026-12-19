@@ -268,3 +268,6 @@ Biome 会自动修复大多数格式和常见代码问题。提交前运行 `pnp
 
 - [2026-12-18][R01] 子目录的 biome.json 没写 `"root": false` 会被当成嵌套根配置，导致 `pnpm check` 直接报错无法运行；子包的 biome.json 必须加 `"root": false`。
 - [2026-12-18][R01] Biome 检查范围由根 biome.json 的 `files.includes` 控制，已排除 `.agents`、`.claude`、`.workflow`、`apps/web/src/env.ts`、`**/*.md`；shadcn 生成的 `packages/ui/src/components/**` 用 `overrides` 关闭报错规则，不手改组件代码，新增 shadcn 组件后若有新规则报错，加进该 override 而非改组件。
+- [2026-12-18][R02] orval 默认不拼接 openapi.yaml `servers` 里的 URL；`/api/v1` 前缀直接写进每个 path，base URL 只由 `configureApiClient` 提供，这样请求路径和 MSW handler 路径一致。
+- [2026-12-18][R02] orval 按 path 书写顺序生成 MSW handler，固定路径（如 `/agents/matching-count`）必须写在参数路径（`/agents/{agentId}`）之前，否则被 `:agentId` 抢先匹配；组装 handler 时也保持此顺序。
+- [2026-12-18][R02] 响应 schema 不要加 `pattern`，否则 orval 生成的 faker mock 数据可能不符合；格式约束只写在请求 schema（如 `AgentInput`、`TaskInput`）里。

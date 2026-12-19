@@ -140,3 +140,11 @@ sequenceDiagram
 - **不允许 msw 的 postinstall**（任务 1 实现时确定）：pnpm 默认拦截依赖的构建脚本，未声明时 `pnpm install` 报 `ERR_PNPM_IGNORED_BUILDS`。msw 的 postinstall 只用于按 `msw.workerDirectory` 同步 `mockServiceWorker.js`，在 `pnpm-workspace.yaml` 的 `allowBuilds` 里设为 `msw: false`，不执行第三方脚本；`apps/web/public/mockServiceWorker.js` 由任务 5 的 `msw init` 生成并提交，升级 msw 时重新运行 `msw init`。
 - **`check-types` 脚本在任务 3.1 加入**（任务 1 实现时确定）：任务 1 只建骨架，包内还没有 `.ts` 源文件，`tsc --noEmit` 会报 TS18003（No inputs were found），导致根目录 `pnpm check-types` 失败；所以等第一个源文件（`src/api-error.ts`）出现时再加 `check-types` 脚本。
 - 接口通用格式（前缀、分页响应、错误体、枚举写法、ID 类型）已按本设计确认；`market-server` 建好后若有出入，需要改 openapi.yaml 并重新生成。
+- **openapi.yaml 的细节**（任务 2 实现时确定，均为本设计已有约定的具体写法）：
+  - 使用 OpenAPI 3.0.3；`/api/v1` 前缀直接写在每个 path 里（orval 默认不拼接 `servers` 的 URL，这样生成的请求路径和 MSW handler 路径都带前缀，base URL 只由 `configureApiClient` 提供）。
+  - 「可选登录」写成 `security: [{}, {bearerAuth: []}]`，「需登录」写成 `security: [{bearerAuth: []}]`，无鉴权的接口不写 `security`。
+  - `PUT` / `DELETE /me/used-agents/{agentId}` 成功返回 `204`（无响应体），前端自行把 `usedByMe` 置为 true / false；其余写接口返回更新后的资源（`POST` 返回 `201`）。
+  - 分页响应用 `allOf: [PageMeta, { items }]` 定义为 `AgentSummaryPage`、`AgentDetailPage`、`OwnedAgentPage`、`TaskPage`、`TaskResultPage`；`AgentDetail`、`OwnedAgent` 用 `allOf` 在 `AgentSummary` 上扩展。
+  - `tagIds` 查询参数为 `style: form, explode: false` 的字符串数组；orval 8.54 的 fetch 客户端用 `String(array)` 再经 `URLSearchParams` 序列化，逗号会被编码成 `%2C`（实际发出 `tagIds=a%2Cb`）。openapi.yaml 中写明服务端和 mock 必须先百分号解码再按逗号拆分（mock 用 `URL.searchParams.get` 即已解码，W5 CR 时用 msw 2.15 验证）。
+  - `/agents/matching-count` 必须写在 `/agents/{agentId}` 之前：orval 按 path 顺序生成 MSW handler，顺序反了会被 `:agentId` 抢先匹配（任务 4.4 组装 handler 时也要保持这个顺序）。
+  - `AgentInput`、`TaskInput` 写明长度、数量、格式约束（与 R06、R07 一致），只作为文档和后端实现依据；`budget` 的「大于 0」无法用正则简单表达，写在 description 里。响应 schema 不加 `pattern`，避免 orval 生成的 faker 默认数据出错。
