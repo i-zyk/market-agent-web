@@ -9,14 +9,22 @@
     "./custom-fetch": "./src/custom-fetch.ts",
     "./mocks/*": "./src/mocks/*.ts"
   },
+  "scripts": {
+    "check-types": "tsc --noEmit",
+    "generate": "orval --config ./orval.config.ts"
+  },
   "dependencies": {
     "@faker-js/faker": "catalog:",
     "msw": "catalog:"
   },
   "devDependencies": {
     "@market-agent-web/config": "workspace:*",
+    "@tanstack/react-query": "catalog:",
     "@types/node": "catalog:",
     "orval": "catalog:",
     "typescript": "catalog:"
+  },
+  "peerDependencies": {
+    "@tanstack/react-query": "catalog:"
   }
 }

@@ -7,6 +7,7 @@
     "packages/*"
   ],
   "scripts": {
+    "api:generate": "pnpm --filter @market-agent-web/api-client generate",
     "build": "turbo run build",
     "check": "ultracite check",
     "check-types": "turbo run check-types",

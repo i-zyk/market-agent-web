@@ -271,3 +271,5 @@ Biome 会自动修复大多数格式和常见代码问题。提交前运行 `pnp
 - [2026-12-18][R02] orval 默认不拼接 openapi.yaml `servers` 里的 URL；`/api/v1` 前缀直接写进每个 path，base URL 只由 `configureApiClient` 提供，这样请求路径和 MSW handler 路径一致。
 - [2026-12-18][R02] orval 按 path 书写顺序生成 MSW handler，固定路径（如 `/agents/matching-count`）必须写在参数路径（`/agents/{agentId}`）之前，否则被 `:agentId` 抢先匹配；组装 handler 时也保持此顺序。
 - [2026-12-18][R02] 响应 schema 不要加 `pattern`，否则 orval 生成的 faker mock 数据可能不符合；格式约束只写在请求 schema（如 `AgentInput`、`TaskInput`）里。
+- [2026-12-18][R02] orval 8.54 的 fetch 客户端默认把返回值包成 `{ data, status, headers }`；`orval.config.ts` 须设 `override.fetch.includeHttpResponseReturnType: false`，配合返回裸响应体的 `customFetch` mutator；mutator 文件导出 `ErrorType`/`BodyType` 时生成 hooks 的 `TError` 才是 `ApiError`。
+- [2026-12-18][R02] `customFetch` 遇到 `AbortSignal` 主动取消要原样抛 `AbortError`，不能包装成 `network_error`，否则 TanStack Query 取消查询会被当成失败弹 toast。

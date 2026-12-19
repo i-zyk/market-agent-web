@@ -148,3 +148,17 @@ sequenceDiagram
   - `tagIds` 查询参数为 `style: form, explode: false` 的字符串数组；orval 8.54 的 fetch 客户端用 `String(array)` 再经 `URLSearchParams` 序列化，逗号会被编码成 `%2C`（实际发出 `tagIds=a%2Cb`）。openapi.yaml 中写明服务端和 mock 必须先百分号解码再按逗号拆分（mock 用 `URL.searchParams.get` 即已解码，W5 CR 时用 msw 2.15 验证）。
   - `/agents/matching-count` 必须写在 `/agents/{agentId}` 之前：orval 按 path 顺序生成 MSW handler，顺序反了会被 `:agentId` 抢先匹配（任务 4.4 组装 handler 时也要保持这个顺序）。
   - `AgentInput`、`TaskInput` 写明长度、数量、格式约束（与 R06、R07 一致），只作为文档和后端实现依据；`budget` 的「大于 0」无法用正则简单表达，写在 description 里。响应 schema 不加 `pattern`，避免 orval 生成的 faker 默认数据出错。
+- **custom-fetch 的细节**（任务 3.1 实现时确定，均为本设计已有约定的具体写法）：
+  - mutator 签名为 `customFetch<T>(url: string, init?: RequestInit): Promise<T>`，成功时直接返回响应体（204/205 或空响应体返回 `undefined`）。orval 8.54 的 fetch 客户端默认把返回值包成 `{ data, status, headers }`，任务 3.2 的 `orval.config.ts` 须设 `override.fetch.includeHttpResponseReturnType: false`，生成函数的返回类型才是裸响应体（已在临时目录用 orval 8.54 试跑确认）。
+  - `custom-fetch.ts` 同时导出 `ErrorType<T> = ApiError` 和 `BodyType<T> = T`：orval 检测到 mutator 文件导出这两个类型时，生成 hooks 的 `TError` 默认为 `ApiError`（试跑确认）。
+  - `Authorization` 只在 `getAccessToken()` 返回非空值、且调用方没有自带该请求头时添加；`baseUrl` 去掉末尾斜杠后与生成的 `/api/v1/...` 路径直接拼接，未配置时为相对路径。
+  - 请求被 `AbortSignal` 主动取消时原样抛出 `AbortError`（不包装为 `network_error`），以免 TanStack Query 取消查询时被当作失败弹 toast。读取响应体期间被取消同样原样抛出（W5 CR 补充）。
+  - 2xx 响应头已到达、读取响应体时连接中断，同样包装为 `ApiError { status: 0, code: 'network_error' }`；非 2xx 响应体读取失败（非取消）按空响应体处理，抛 `http_<status>`（W5 CR 补充）。
+  - `configureApiClient` 按字段增量更新：省略的字段保留当前值。R03 的 `api-auth-bridge` 只传 `getAccessToken`，不会把 `lib/api-client.ts` 设置的 `baseUrl` 重置为相对路径（W5 CR 补充）；恢复默认用 `resetApiClientConfig()`。
+  - 错误体是 JSON 但缺少字符串类型的 `code` / `message` 时，按非 JSON 错误体处理（`code` 为 `http_<status>`）；`fieldErrors` 中结构不合法的项被丢弃。2xx 响应体不是合法 JSON 时抛出 `ApiError { code: 'invalid_response' }`。
+  - 另导出 `resetApiClientConfig()`（测试恢复默认配置）和 `isApiError()` 类型守卫。
+- **orval 配置的细节**（任务 3.2 实现时确定，均为本设计已有约定的具体写法）：
+  - 用 `output.workspace: './src/generated/'`，`target: './endpoints'`、`schemas: './model'`：orval 在 workspace 根生成 `src/generated/index.ts`，同时 re-export 全部请求函数/hooks（`endpoints/<tag>/<tag>.ts`）和类型（`model/`），即 `exports["."]` 指向的入口；该入口不导出任何 `*.msw.ts`，所以 `msw`、`@faker-js/faker` 不会经由主入口进入 bundle。workspace 下的相对路径以 workspace 为基准，`override.mutator.path` 因此写 `../custom-fetch.ts`。
+  - MSW handler 生成在 `src/generated/endpoints/<tag>/<tag>.msw.ts`（`get<OperationId>MockHandler(resolver)`），`mock.indexMockFiles: true` 另生成 `endpoints/index.msw.ts`（按 tag 汇总的 `get<Tag>Mock()`）；任务 4.4 的 `handlers.ts` 直接从各 `*.msw.ts` 导入单个 handler 工厂。
+  - `clean: true` 只清空 `endpoints/` 和 `model/`，`src/generated/index.ts` 每次重新生成；连续运行两次 `pnpm api:generate` 产物逐字节一致（已核对）。生成代码由 biome 排除，不做格式化。
+  - 生成的 hooks 从 `@tanstack/react-query` 导入，所以 `@tanstack/react-query` 作为 api-client 的 `peerDependencies`（同时放 `devDependencies` 供本包类型检查），版本放进 pnpm catalog（`^5.108.7`，即 apps/web 已在用的版本，apps/web 改为 `catalog:`）；pnpm 解析到与 apps/web 同一份安装，不会出现两个 QueryClient 上下文。这不是新增第三方依赖，只是把已有依赖声明到使用它的包上。
