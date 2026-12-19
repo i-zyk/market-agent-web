@@ -11,20 +11,6 @@ Web3 Agent 任务派发平台的**前端仓库**：用户发布任务，平台�
 
 两个仓库之间只通过 **OpenAPI 接口约定** 连接，本仓库不写任何后端业务逻辑。
 
-## 迁移状态（迁移完成后删除本节）
-
-本仓库最初由 Better-T-Stack 生成（参数见 `bts.jsonc`），带着一套 TS 后端。按照上面的划分，这套后端要移除：
-
-| 待移除 | 原用途 | 由谁替代 |
-|---|---|---|
-| `apps/server` | Hono 后端 | `market-server`（Go） |
-| `packages/api` | tRPC 路由 | OpenAPI + `packages/api-client` |
-| `packages/auth` | Better Auth | Privy |
-| `packages/db` | Prisma + PostgreSQL | `market-server` 自己管理数据库 |
-| `apps/web` 里的 `utils/trpc.ts`、`lib/auth-client.ts`、`/login`、`/dashboard` 和注册/登录表单 | 脚手架示例 | 按需求重写 |
-
-**新代码不要再引用上面任何一项。** 它们在移除之前还在目录里，`pnpm dev` 也还会启动 `apps/server`。
-
 ## 目录结构（目标）
 
 ```text
@@ -117,7 +103,7 @@ mock 模式：NEXT_PUBLIC_API_MOCK=true 时，MSW 在浏览器里拦截请求，
 |---|---|
 | `pnpm install` | 安装依赖；postinstall 会自动跑 varlock codegen |
 | `pnpm dev:web` | 只启动前端（3001），日常开发用这个 |
-| `pnpm dev` | 启动全部应用；迁移完成前还会启动旧的 `apps/server` |
+| `pnpm dev` | 启动全部应用：web（3001）和 fumadocs（4000） |
 | `pnpm build` / `pnpm check-types` | 构建 / 类型检查 |
 | `pnpm check` / `pnpm fix` | Ultracite 检查 / 自动修复 |
 

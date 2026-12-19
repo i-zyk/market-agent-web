@@ -6,7 +6,7 @@
 
 | 序号 | 需求 | 依赖 | 状态 |
 |------|------|------|------|
-| R01 | [移除旧后端](01-legacy-backend-removal/requirements.md) | 无 | - [ ] |
+| R01 | [移除旧后端](01-legacy-backend-removal/requirements.md) | 无 | - [✅] |
 | R02 | [接口客户端与 Mock](02-api-client-and-mock/requirements.md) | R01 | - [ ] |
 | R03 | [登录与全局框架](03-auth-and-app-shell/requirements.md) | R01、R02 | - [ ] |
 | R04 | [Agent 市场](04-agent-market/requirements.md) | R02、R03 | - [ ] |
