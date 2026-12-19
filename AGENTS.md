@@ -278,3 +278,5 @@ Biome 会自动修复大多数格式和常见代码问题。提交前运行 `pnp
 - [2026-12-18][R02] orval 生成的 MSW handler 固定返回成功状态码，resolver 的返回值只当成功响应体；要返回 401/403/404/409 等错误，在 resolver 里 `throw HttpResponse.json(<Error>, { status })`（msw 2.x 会把抛出的 Response 直接作为响应）。
 - [2026-12-18][R02] apps/web 类型检查会编译 packages 的 `src/` 源码，`apps/web/tsconfig.json` 的 `target` 须 ≥ ES2018（已改为 ES2022），否则具名捕获组报 TS1503；改 tsconfig 后删除 `apps/web/tsconfig.tsbuildinfo`，否则增量缓存仍报旧错。
 - [2026-12-18][R02] `apps/web/public/mockServiceWorker.js` 用 `pnpm --filter @market-agent-web/api-client exec msw init ../../apps/web/public --no-save` 生成（不写 `msw.workerDirectory`），并在 biome.json 排除；msw 升级后需重新生成。mock 模式下 `MockGate` 在 worker 启动前不渲染子树，避免请求漏到真实后端。
+- [2026-12-19][R04] Base UI Button 即使用 `render` 渲染为锚点并设置 `nativeButton={false}`，仍会添加按钮角色。需要链接语义时，用原生锚点复用 `buttonVariants`，并在浏览器测试中按 `link` 角色定位。
+- [2026-12-19][R04] Next.js App Router 的同页客户端筛选可用原生 `history.replaceState` 更新 URL，再通过 `useSearchParams` 渲染。连续操作从 `window.location` 读最新值，可以避免上一轮渲染中的查询参数覆盖已更新的筛选。

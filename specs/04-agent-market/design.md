@@ -18,9 +18,9 @@
 ## 方案概述
 
 - **页面结构**：`app/agents/page.tsx` 为服务端组件，导出 `metadata`，渲染静态标题与说明（作为稳定的 LCP 元素），内嵌客户端组件 `<AgentMarket />`，并用 `<Suspense>` 包裹（`useSearchParams` 需要）。
-- **URL 状态**：`apps/web/src/components/agent/use-market-filters.ts` 封装 `useSearchParams` + `router.replace(..., { scroll: false })`，参数：`category`（分类 ID）、`tags`（逗号分隔 Tag ID）、`free`（`1`）、`q`、`page`。技术参考未规定 URL 状态库，暂按 Next.js 原生 API，不引入 nuqs。参数解析为纯函数 `parseMarketFilters(searchParams, categories)`，校验分类存在、Tag 属于分类、页码为正整数，无效值回落默认。
+- **URL 状态**：`apps/web/src/components/agent/use-market-filters.ts` 用 `useSearchParams` 读取筛选，用 Next.js 支持的 `window.history.replaceState` 在同页更新。筛选变化基于浏览器当前 URL 合并，连续操作可以同步读取刚写入的值，保留无关查询参数和滚动位置。参数为 `category`（分类 ID）、`tags`（逗号分隔 Tag ID）、`free`（`1`）、`q`、`page`。纯函数 `parseMarketFilters(searchParams, categories)` 校验分类存在、Tag 属于分类、页码为正整数，无效值回落默认。
 - **数据**：`useListCategories()`（`staleTime: Infinity`）、`useListAgents({ categoryId, tagIds, freeOnly, keyword, page, pageSize: 20 })`，`placeholderData: keepPreviousData` 避免翻页闪烁。
-- **搜索防抖**：输入框本地 state，300ms 后写入 URL（`use-debounced-value.ts`，放 `apps/web/src/hooks/`）。
+- **搜索防抖**：筛选 hook 保留本地输入草稿，300ms 后写入 URL（`use-debounced-value.ts`，放 `apps/web/src/hooks/`）。清空立即生效，浏览器前进或后退时丢弃未提交的草稿。
 - **组件**：
   - `components/agent/agent-card.tsx`：`<article>` + 标题内 `<Link>` 覆盖整卡（伪元素扩展点击区域），描述 `line-clamp-2`，Tag 用 shadcn `badge`，前 4 个 + `+N`；免费标识用 badge。R05、R08、R09 复用。
   - `components/agent/agent-card-skeleton.tsx`
@@ -78,7 +78,7 @@ flowchart LR
 
 ## 异常与边界情况
 
-- 分类列表加载中时：URL 中的 `tags` 暂不校验，等分类到达后再清理无效值（避免误删）。
+- 分类列表加载中时：暂时保留 URL 中的分类和 Tag，等分类到达后解析时忽略无效值。下一次更新筛选时把有效值写回 URL。
 - 当前页超出总页数（例如数据减少后）：显示空状态并提供回到第 1 页的链接。
 - 搜索关键字前后空格：trim 后为空视为无关键字。
 - 筛选结果为空且无任何条件：空状态文案为「还没有 Agent」，不显示 Clear filters。

@@ -15,7 +15,9 @@ const sdk = vi.hoisted(() => ({
 	getAccessToken: vi.fn(),
 	login: vi.fn(),
 	logout: vi.fn(),
+	providerConfig: vi.fn<(config: unknown) => void>(),
 	ready: true,
+	resolvedTheme: "light",
 	user: null as {
 		id: string;
 		email: { address: string };
@@ -24,7 +26,16 @@ const sdk = vi.hoisted(() => ({
 }));
 
 vi.mock("@privy-io/react-auth", () => ({
-	PrivyProvider: ({ children }: { children: React.ReactNode }) => children,
+	PrivyProvider: ({
+		children,
+		config,
+	}: {
+		children: React.ReactNode;
+		config: unknown;
+	}) => {
+		sdk.providerConfig(config);
+		return children;
+	},
 	useLogin: (callbacks: SdkCallbacks) => {
 		sdk.callbacks = callbacks;
 		return { login: sdk.login };
@@ -33,10 +44,15 @@ vi.mock("@privy-io/react-auth", () => ({
 	usePrivy: () => sdk,
 }));
 
+vi.mock("next-themes", () => ({
+	useTheme: () => ({ resolvedTheme: sdk.resolvedTheme }),
+}));
+
 beforeEach(() => {
 	vi.clearAllMocks();
 	sdk.authenticated = false;
 	sdk.callbacks = null;
+	sdk.resolvedTheme = "light";
 	sdk.user = null;
 });
 
@@ -89,4 +105,22 @@ it("settles the most recent login request on completion or cancellation", () => 
 		callbacks.onError("exited_auth_flow");
 	});
 	expect(onError).toHaveBeenCalledOnce();
+});
+
+it("configures wallet and email login and updates the Privy theme", () => {
+	const publish = vi.fn<(auth: AuthState) => void>();
+	const provider = (
+		<PrivyAuthProvider appId="unit-test-app" onAuthChange={publish} />
+	);
+	const { rerender } = render(provider);
+	expect(sdk.providerConfig).toHaveBeenLastCalledWith({
+		appearance: { theme: "light" },
+		embeddedWallets: { ethereum: { createOnLogin: "users-without-wallets" } },
+		loginMethods: ["wallet", "email"],
+	});
+	sdk.resolvedTheme = "dark";
+	rerender(<PrivyAuthProvider appId="unit-test-app" onAuthChange={publish} />);
+	expect(sdk.providerConfig).toHaveBeenLastCalledWith(
+		expect.objectContaining({ appearance: { theme: "dark" } })
+	);
 });

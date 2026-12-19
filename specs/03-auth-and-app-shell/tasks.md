@@ -31,9 +31,29 @@
   - [✅] 5.5 `layout.tsx`：Skip to content、`<main id="main-content">`、响应式容器
   - 对应验收标准：R03-AC1、R03-AC2、R03-AC4、R03-AC8、R03-AC9
   - 测试：pnpm test:e2e（4 项，含 375px 和 1440px、键盘导航和返回焦点、登录后续接、取消不跳转、刷新保持登录及三种主题）、pnpm --filter web test（19 项，含复制地址和退出）、pnpm --filter web check-types、git diff --check 通过（第 2 轮）。第一轮修正了桌面锚点断言和选择主题后的菜单关闭行为。
-- [ ] 6. 编写测试
+- [✅] 6. 编写测试
   - 说明：`shortenAddress` 单元测试（标准地址、短于 10 位的输入）；`MockAuthProvider` 测试（初始未登录且 `getAccessToken()` 返回 `null`；login 打开对话框，确认后 `authenticated` 为 true、user 为 `MOCK_USER`、调用 onComplete；取消调用 onError；刷新（重新挂载）后保持登录；logout 后清除；`getAccessToken` 返回的 token 能被 `readMockTokenSubject` 解析为 `MOCK_USER.id`）；`PrivyAuthProvider` 适配测试（mock `@privy-io/react-auth`：user 映射为 `AuthUser`；Privy onComplete/onError 转发到 login 回调）；`AppAuthProvider` 测试（mock=true 用模拟登录；mock=false 且 App ID 为空时点击登录 toast「Login is not configured」且不抛错）；`useRequireAuth` 测试（用 `MockAuthProvider`：已登录直接执行；未登录调用 login，onComplete 后执行一次；onError 后不执行；连续两次只执行最后一次）；`AuthGuard` 测试（未 ready 显示骨架、未登录显示登录按钮、已登录渲染 children）；`UserMenu` 测试（显示缩短地址、点击复制调用 clipboard 并 toast、点击退出调用 logout）；`Header` 测试（当前路由 `aria-current="page"`、未登录点击 My Account 调用 login 而不导航）；`ApiAuthBridge` 测试（登录后请求带 Bearer 头，退出后不带）；端到端（Playwright，mock 模式，宽度 375 和 1440）：导航可见、未登录点击 My Account → 模拟登录对话框 → Continue as test user → 进入 `/me` 且用户菜单显示缩短地址、刷新后仍登录、Log out 后恢复 Log in、无横向滚动、移动端菜单可用键盘打开、Tab 能遍历导航、主题切换生效、`/` 重定向到 `/agents`
   - 对应验收标准：R03-AC1 ~ R03-AC13
-- [ ] 7. 自测并对照 requirements.md 逐条验收
+  - 测试：pnpm exec turbo run test check-types --force 通过（API 客户端 72 项、Web 20 项）。覆盖地址格式、模拟登录、Privy 回调及配置、会话缓存、登录续接、保护页和账户菜单。此前 pnpm test:e2e 通过 4 项，覆盖桌面与移动导航、键盘、登录与退出和主题。git diff --check 通过（第 1 轮）。
+- [✅] 7. 自测并对照 requirements.md 逐条验收
+  - 测试：`pnpm check`、`pnpm exec turbo run test check-types --force`（API 客户端 72 项、Web 20 项）、`pnpm test:e2e`（4 项 Chromium）及真实模式缺少 App ID 的 Chromium 本地生产构建冒烟测试均通过（第 1 轮）。实际 Privy 联调见任务 8。
+  - R03-AC1：Chromium 验证桌面导航、账户菜单和当前路由的 `aria-current`。
+  - R03-AC2：验证 375px 和 1440px 无横向滚动，移动菜单可用键盘开关，并在切换到 768px 时关闭。
+  - R03-AC3：真实模式为空 App ID 时，页面正常渲染且登录显示「Login is not configured」。钱包和邮箱的真实 Privy 弹窗留待任务 8。
+  - R03-AC4：组件测试验证地址缩写、完整地址复制和退出。Chromium 验证刷新后显示已登录用户。
+  - R03-AC5：单测和 Chromium 验证取消时原地停留，登录后执行最后选中的操作。后续功能的按钮使用同一 `useRequireAuth()`。
+  - R03-AC6：真实模式本地构建的 4 个保护路由均显示登录提示。模拟登录后，Chromium 验证原 URL 展示对应内容。
+  - R03-AC7：组件测试验证 Privy getter 的接线。模拟会话登录后 Mock API 接受请求，退出后返回 401，已挂载查询刷新。
+  - R03-AC8：Chromium 验证系统、浅色、深色三种主题，组件测试验证主题传入 Privy 配置。实际 Privy 弹窗的主题留待任务 8。
+  - R03-AC9：Chromium 验证 Tab、Skip to content、移动菜单开关和退出后焦点返回登录按钮。
+  - R03-AC10：Chromium 验证英文页面及 `html[lang="en"]`，本期界面文案集中在 `messages/en.ts`。
+  - R03-AC11：真实模式本地构建和浏览器核对了 7 个路由，以及 `/` 跳转到 `/agents`。
+  - R03-AC12：Chromium 与组件测试验证模拟登录、取消、刷新、退出和 Mock API，模拟构建首屏产物无 Privy 认证端点标记。
+  - R03-AC13：真实模式为空 App ID 时，Chromium 验证没有模拟登录入口或 Mock Service Worker。
+- [ ] 8. 真实模式 Privy 联调
+  - 说明：已配置公开的 `NEXT_PUBLIC_PRIVY_APP_ID`。在真实环境验证钱包和邮箱登录、弹窗主题及实际会话的请求令牌。通过并留证据后完成 R03 验收。
+  - 对应验收标准：R03-AC3、R03-AC7、R03-AC8
+  - 联调记录：真实模式生产构建通过。Chromium 在浅色和深色两种系统主题下均显示 Privy 的邮箱输入和钱包登录入口，弹窗背景随主题切换。从受保护链接进入弹窗后关闭仍留在原页。用户已确认邮箱登录成功。钱包登录及登录后请求携带真实会话令牌仍待验证。当前本地 API `localhost:8080` 未监听。
 - CR（2026-12-19）：Codex 提出 3 条，采纳 3 条。为生成的 Dialog 补齐 Biome 覆盖，保留 Privy 可重试错误时的登录回调，并在会话变化时重置挂载查询。新增针对可重试错误和挂载查询的回归断言。
 - CR（2026-12-19）：Codex 提出 3 条，采纳 3 条。退出后恢复登录按钮焦点，限制窄屏品牌文字宽度，并在进入桌面断点时关闭移动端导航。
+- CR（2026-12-19）：随 R04 提交点由 Claude 独立审查完整工作区 diff，R03 未提出新增问题。R03 任务 6–7 的回归通过，任务 8 继续待验收。

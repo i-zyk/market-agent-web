@@ -47,6 +47,13 @@ export const messages = {
 		account: "My Account",
 		comingSoon: "Coming soon",
 	},
+	market: {
+		free: "Free",
+		tags: "Tags",
+		author: (address: string) => `By ${address}`,
+		moreTags: (count: number) =>
+			`${count} more ${count === 1 ? "tag" : "tags"}`,
+	},
 	mockApi: {
 		startFailed:
 			"Failed to start the mock API. Check that mockServiceWorker.js is served and try again.",
