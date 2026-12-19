@@ -261,3 +261,8 @@ Biome 会自动发现大多数可以通过规则检查的问题。请重点关�
 ---
 
 Biome 会自动修复大多数格式和常见代码问题。提交前运行 `pnpm exec ultracite fix`，确保代码符合规范。
+
+## 经验与踩坑
+
+- [2026-12-18][R01] 子目录的 biome.json 没写 `"root": false` 会被当成嵌套根配置，导致 `pnpm check` 直接报错无法运行；子包的 biome.json 必须加 `"root": false`。
+- [2026-12-18][R01] Biome 检查范围由根 biome.json 的 `files.includes` 控制，已排除 `.agents`、`.claude`、`.workflow`、`apps/web/src/env.ts`、`**/*.md`；shadcn 生成的 `packages/ui/src/components/**` 用 `overrides` 关闭报错规则，不手改组件代码，新增 shadcn 组件后若有新规则报错，加进该 override 而非改组件。

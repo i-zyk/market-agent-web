@@ -1,26 +1,20 @@
 {
   "name": "market-agent-web",
   "private": true,
+  "type": "module",
   "workspaces": [
     "apps/*",
     "packages/*"
   ],
-  "type": "module",
   "scripts": {
-    "dev": "turbo run dev",
     "build": "turbo run build",
-    "check-types": "turbo run check-types",
-    "dev:web": "turbo run dev -F web --",
-    "dev:server": "turbo run dev -F server --",
-    "db:push": "turbo run db:push -F @market-agent-web/db --",
-    "db:studio": "turbo run db:studio -F @market-agent-web/db --",
-    "db:generate": "pnpm --filter @market-agent-web/db db:generate",
-    "db:migrate": "turbo run db:migrate -F @market-agent-web/db --",
-    "env:generate": "varlock codegen --path ./apps/web/",
-    "postinstall": "varlock codegen --path ./apps/web/",
-    "auth:generate": "cd apps/server && pnpm run auth:generate",
     "check": "ultracite check",
-    "fix": "ultracite fix"
+    "check-types": "turbo run check-types",
+    "dev": "turbo run dev",
+    "dev:web": "turbo run dev -F web --",
+    "env:generate": "varlock codegen --path ./apps/web/",
+    "fix": "ultracite fix",
+    "postinstall": "varlock codegen --path ./apps/web/"
   },
   "dependencies": {
     "zod": "catalog:"

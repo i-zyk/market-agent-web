@@ -74,5 +74,12 @@ NEXT_PUBLIC_PRIVY_APP_ID=
 
 - 属于「删除功能 + 构建配置」的高风险改动，但需求文档第 5 节和 AGENTS.md「迁移状态」都已明确要求，按本设计执行。
 - `apps/fumadocs/biome.json` 加 `"root": false`（已确认，见 requirements.md）。
+- Biome 检查范围与规则调整（任务 5，2026-12-18 用户确认，均按建议方案）：
+  1. **范围**：根 `biome.json` 的 `files.includes` 增加 `"!.agents"`、`"!.claude"`、`"!.workflow"`、`"!apps/web/src/env.ts"`。前三者是 Agent / 工作流工具目录，不属于项目代码；`env.ts` 是 varlock 生成文件，不手改。
+  2. **Markdown**：增加 `"!**/*.md"`，不让 Biome 格式化 AGENTS.md、docs、specs 等 Markdown 文档。
+  3. **packages/ui 的 shadcn 组件**：不手改组件代码（保持与 shadcn 上游一致，便于以后重新 `shadcn add` 覆盖），在根 `biome.json` 用 `overrides` 只对 `packages/ui/src/components/**` 关闭实际报错的规则（如 `noJsxPropsBind`、a11y 相关规则、`noLabelWithoutControl`、`noExportedImports` 等，以实际报错为准）。
+  4. `apps/web` 自身的错误（`next.config.ts`、`mode-toggle.tsx` 等）在代码里修复，不放宽规则。
+  - 理由：`pnpm check` 要覆盖的是项目源码；生成文件、工具目录、文档和第三方生成的组件不应阻塞检查。
+  - 实现补充：`pnpm fix` 只做自动修复（格式化、import 排序 / `import type`、JSX 属性排序、Tailwind class 排序），会作用到 `packages/ui` 组件，这不算手改，组件逻辑不变；不能自动修复的规则才用上面的 `overrides` 关闭。根配置原有的 `"**"` 被 `suspicious/noBiomeFirstException` 的安全修复删除（ultracite 预设已包含 `**`），检查范围不变。`mode-toggle.tsx` 用 `useCallback` 包装三个切换主题的回调，行为不变。
 - `bts.jsonc` 保留不改（已确认）。
 - 不新增任何依赖。
