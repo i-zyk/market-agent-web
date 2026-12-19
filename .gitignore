@@ -61,3 +61,9 @@ coverage
 .cache
 tmp
 temp
+
+# Playwright
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/

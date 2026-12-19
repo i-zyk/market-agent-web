@@ -15,7 +15,9 @@
     "dev:web": "turbo run dev -F web --",
     "env:generate": "varlock codegen --path ./apps/web/",
     "fix": "ultracite fix",
-    "postinstall": "varlock codegen --path ./apps/web/"
+    "postinstall": "varlock codegen --path ./apps/web/",
+    "test": "turbo run test",
+    "test:e2e": "pnpm --filter web test:e2e"
   },
   "dependencies": {
     "zod": "catalog:"

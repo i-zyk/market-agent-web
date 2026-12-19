@@ -7,9 +7,12 @@
     "check-types": "tsc --noEmit",
     "dev": "next dev --port 3001",
     "env:generate": "varlock codegen",
-    "start": "next start"
+    "start": "next start",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@market-agent-web/api-client": "workspace:*",
     "@market-agent-web/ui": "workspace:*",
     "@swc/helpers": "^0.5.24",
     "@tanstack/react-form": "^1.33.6",
@@ -27,12 +30,19 @@
   },
   "devDependencies": {
     "@market-agent-web/config": "workspace:*",
+    "@playwright/test": "catalog:",
     "@tailwindcss/postcss": "catalog:",
     "@tanstack/react-query-devtools": "^5.108.7",
+    "@testing-library/dom": "catalog:",
+    "@testing-library/react": "catalog:",
+    "@testing-library/user-event": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "jsdom": "catalog:",
     "tailwindcss": "catalog:",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
   }
 }

@@ -276,3 +276,5 @@ Biome 会自动修复大多数格式和常见代码问题。提交前运行 `pnp
 - [2026-12-18][R02] mock 种子数据要保证时间先后自洽（Agent 上架 < 任务创建 < 提交结果），且字段满足 `AgentInput`/`TaskInput` 约束；种子用固定 UUID 与固定时间，便于测试直接断言。
 - [2026-12-18][R02] Node 25+ 有全局 `localStorage`，但未传 `--localstorage-file` 时访问会打印 ExperimentalWarning 且得到 `undefined`；用 `typeof window` 判断后再取 `window.localStorage`，Node 测试里退回纯内存。
 - [2026-12-18][R02] orval 生成的 MSW handler 固定返回成功状态码，resolver 的返回值只当成功响应体；要返回 401/403/404/409 等错误，在 resolver 里 `throw HttpResponse.json(<Error>, { status })`（msw 2.x 会把抛出的 Response 直接作为响应）。
+- [2026-12-18][R02] apps/web 类型检查会编译 packages 的 `src/` 源码，`apps/web/tsconfig.json` 的 `target` 须 ≥ ES2018（已改为 ES2022），否则具名捕获组报 TS1503；改 tsconfig 后删除 `apps/web/tsconfig.tsbuildinfo`，否则增量缓存仍报旧错。
+- [2026-12-18][R02] `apps/web/public/mockServiceWorker.js` 用 `pnpm --filter @market-agent-web/api-client exec msw init ../../apps/web/public --no-save` 生成（不写 `msw.workerDirectory`），并在 biome.json 排除；msw 升级后需重新生成。mock 模式下 `MockGate` 在 worker 启动前不渲染子树，避免请求漏到真实后端。

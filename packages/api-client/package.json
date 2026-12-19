@@ -11,7 +11,8 @@
   },
   "scripts": {
     "check-types": "tsc --noEmit",
-    "generate": "orval --config ./orval.config.ts"
+    "generate": "orval --config ./orval.config.ts",
+    "test": "vitest run"
   },
   "dependencies": {
     "@faker-js/faker": "catalog:",
@@ -22,7 +23,9 @@
     "@tanstack/react-query": "catalog:",
     "@types/node": "catalog:",
     "orval": "catalog:",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
   },
   "peerDependencies": {
     "@tanstack/react-query": "catalog:"

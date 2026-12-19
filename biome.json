@@ -36,7 +36,11 @@
       "!.workflow",
       "!apps/web/src/env.ts",
       "!**/*.md",
-      "!packages/api-client/src/generated"
+      "!packages/api-client/src/generated",
+      "!apps/web/public/mockServiceWorker.js",
+      "!**/test-results",
+      "!**/playwright-report",
+      "!**/blob-report"
     ]
   },
   "formatter": {
