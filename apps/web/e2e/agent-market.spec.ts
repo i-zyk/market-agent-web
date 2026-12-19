@@ -6,6 +6,12 @@ const copywriting = createSeedDatabase().categories.find(
 );
 const PAGE_SIZE = 20;
 const LCP_BUDGET_MS = 2500;
+const GRID_VIEWPORTS = [
+	{ columns: 1, width: 375 },
+	{ columns: 2, width: 640 },
+	{ columns: 3, width: 1024 },
+	{ columns: 4, width: 1440 },
+] as const;
 
 test("restores filters and matching agents from a shared market URL", async ({
 	page,
@@ -111,6 +117,17 @@ test("paginates and returns to page one when the keyword changes", async ({
 		"page"
 	);
 	await expect(page).toHaveURL((url) => url.searchParams.get("page") === "2");
+	await page.goBack();
+	await expect(pages.getByRole("link", { name: "Page 1" })).toHaveAttribute(
+		"aria-current",
+		"page"
+	);
+	await expect(page).toHaveURL((url) => !url.searchParams.has("page"));
+	await page.goForward();
+	await expect(pages.getByRole("link", { name: "Page 2" })).toHaveAttribute(
+		"aria-current",
+		"page"
+	);
 	const search = page.getByRole("searchbox", { name: "Search agents" });
 	await search.fill("product docs");
 	await expect(
@@ -125,6 +142,29 @@ test("paginates and returns to page one when the keyword changes", async ({
 	await search.fill("");
 	await expect(cards).toHaveCount(PAGE_SIZE);
 });
+
+for (const { columns, width } of GRID_VIEWPORTS) {
+	test(`shows ${columns} card column(s) without horizontal scrolling at ${width}px`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height: 900 });
+		await page.goto("/agents");
+		const cards = page.getByRole("article");
+		await expect(cards).toHaveCount(PAGE_SIZE);
+		const columnCount = await cards.evaluateAll(
+			(articles) =>
+				new Set(
+					articles.map((article) =>
+						Math.round(article.getBoundingClientRect().left)
+					)
+				).size
+		);
+		expect(columnCount).toBe(columns);
+		expect(
+			await page.evaluate(() => document.documentElement.scrollWidth)
+		).toBe(width);
+	});
+}
 
 test("meets the desktop LCP budget in the mock production build", async ({
 	page,
