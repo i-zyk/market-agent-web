@@ -11,6 +11,7 @@ import {
 import { ChevronDown, Copy, LogOut } from "lucide-react";
 import { toast } from "sonner";
 
+import { copyText } from "@/components/copy-button";
 import { useAuth } from "@/lib/auth/auth-context";
 import { shortenAddress } from "@/lib/format";
 import { messages } from "@/messages/en";
@@ -33,12 +34,10 @@ export const UserMenu = ({ onLogout }: { onLogout?: () => void }) => {
 		if (!address) {
 			return;
 		}
-		try {
-			await navigator.clipboard.writeText(address);
-			toast.success(messages.auth.addressCopied);
-		} catch {
-			toast.error(messages.auth.addressCopyFailed);
-		}
+		await copyText(address, {
+			copiedMessage: messages.auth.addressCopied,
+			failedMessage: messages.auth.addressCopyFailed,
+		});
 	};
 	const logOut = async () => {
 		try {
