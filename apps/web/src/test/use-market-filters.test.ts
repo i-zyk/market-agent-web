@@ -50,3 +50,29 @@ it("does not restore an old draft when navigating to the market without filters"
 	expect(result.current.searchText).toBe("");
 	expect(window.location.search).toBe("");
 });
+
+it("applies consecutive Tag changes against the latest URL before React rerenders", () => {
+	const branding = { id: "branding", name: "Branding", categoryId: "design" };
+	const illustration = {
+		id: "illustration",
+		name: "Illustration",
+		categoryId: "design",
+	};
+	window.history.replaceState(null, "", "/agents?category=design&page=3");
+	const { result, rerender } = renderHook(() => useMarketFilters());
+
+	act(() => {
+		result.current.toggleTag(branding);
+		result.current.toggleTag(illustration);
+	});
+	rerender();
+	expect(result.current.filters.tagIds).toEqual(["branding", "illustration"]);
+	expect(result.current.filters.page).toBe(1);
+
+	act(() => {
+		result.current.setCategoryId("development");
+		result.current.toggleTag(illustration);
+	});
+	rerender();
+	expect(result.current.filters.tagIds).toEqual([]);
+});

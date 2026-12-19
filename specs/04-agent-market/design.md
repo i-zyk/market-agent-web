@@ -19,13 +19,13 @@
 
 - **页面结构**：`app/agents/page.tsx` 为服务端组件，导出 `metadata`，渲染静态标题与说明（作为稳定的 LCP 元素），内嵌客户端组件 `<AgentMarket />`，并用 `<Suspense>` 包裹（`useSearchParams` 需要）。
 - **URL 状态**：`apps/web/src/components/agent/use-market-filters.ts` 用 `useSearchParams` 读取筛选，用 Next.js 支持的 `window.history.replaceState` 在同页更新。筛选变化基于浏览器当前 URL 合并，连续操作可以同步读取刚写入的值，保留无关查询参数和滚动位置。参数为 `category`（分类 ID）、`tags`（逗号分隔 Tag ID）、`free`（`1`）、`q`、`page`。纯函数 `parseMarketFilters(searchParams, categories)` 校验分类存在、Tag 属于分类、页码为正整数，无效值回落默认。
-- **数据**：`useListCategories()`（`staleTime: Infinity`）、`useListAgents({ categoryId, tagIds, freeOnly, keyword, page, pageSize: 20 })`，`placeholderData: keepPreviousData` 避免翻页闪烁。
+- **数据**：`useListCategories()`（`staleTime: Infinity`）和 `useListAgents({ categoryId, tagIds, freeOnly, keyword, page, pageSize: 20 })`。同一筛选条件下翻页时通过 `placeholderData` 保留上一页，条件变化时显示骨架直到新结果到达。
 - **搜索防抖**：筛选 hook 保留本地输入草稿，300ms 后写入 URL（`use-debounced-value.ts`，放 `apps/web/src/hooks/`）。清空立即生效，浏览器前进或后退时丢弃未提交的草稿。
 - **组件**：
   - `components/agent/agent-card.tsx`：`<article>` + 标题内 `<Link>` 覆盖整卡（伪元素扩展点击区域），描述 `line-clamp-2`，Tag 用 shadcn `badge`，前 4 个 + `+N`；免费标识用 badge。R05、R08、R09 复用。
   - `components/agent/agent-card-skeleton.tsx`
-  - `components/agent/market-filters.tsx`：分类用 shadcn `select`（含 All），Tag 用 `toggle-group`（多选、`aria-label`），Free only 用 `switch` + `label`，搜索用 `input` + `label`（视觉隐藏）。窄屏下筛选区放进 `collapsible`。
-  - `components/pagination-bar.tsx`：基于 shadcn `pagination`，链接形式（保留其他查询参数）。
+  - `components/agent/market-filters.tsx`：分类用 shadcn `select`（含 All），Tag 用 `toggle-group`（多选，使用可见标签命名），Free only 用 `switch` + `label`，搜索用 `input` + `label`（视觉隐藏）。在 768px 以下用 `collapsible` 提供折叠开关，桌面保持展开。
+  - `components/pagination-bar.tsx`：基于 shadcn `pagination`，用 Next.js `Link` 在同页翻页并保留查询参数。页码区显示首页、末页、当前页及相邻页，省略较长的间隔。
   - 空状态用现有 `empty`，错误状态内嵌「Retry」按钮调用 `refetch()`。
 - **网格**：`grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4`。
 

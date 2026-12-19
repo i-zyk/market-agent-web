@@ -280,3 +280,4 @@ Biome 会自动修复大多数格式和常见代码问题。提交前运行 `pnp
 - [2026-12-18][R02] `apps/web/public/mockServiceWorker.js` 用 `pnpm --filter @market-agent-web/api-client exec msw init ../../apps/web/public --no-save` 生成（不写 `msw.workerDirectory`），并在 biome.json 排除；msw 升级后需重新生成。mock 模式下 `MockGate` 在 worker 启动前不渲染子树，避免请求漏到真实后端。
 - [2026-12-19][R04] Base UI Button 即使用 `render` 渲染为锚点并设置 `nativeButton={false}`，仍会添加按钮角色。需要链接语义时，用原生锚点复用 `buttonVariants`，并在浏览器测试中按 `link` 角色定位。
 - [2026-12-19][R04] Next.js App Router 的同页客户端筛选可用原生 `history.replaceState` 更新 URL，再通过 `useSearchParams` 渲染。连续操作从 `window.location` 读最新值，可以避免上一轮渲染中的查询参数覆盖已更新的筛选。
+- [2026-12-19][R04] Base UI `ToggleGroup` 的 `onValueChange` 基于本次渲染的选中数组。URL 驱动的多选用单项 `onPressedChange` 传递变化，由更新函数读取当前 URL 合并选中值，避免快速键盘操作覆盖其他 Tag。

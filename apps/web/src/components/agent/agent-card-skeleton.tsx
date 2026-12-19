@@ -1,5 +1,12 @@
 import { Skeleton } from "@market-agent-web/ui/components/skeleton";
 
+import { messages } from "@/messages/en";
+
+export const MARKET_GRID_CLASSES =
+	"grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";
+
+const SKELETON_KEYS = [1, 2, 3, 4, 5, 6, 7, 8];
+
 export const AgentCardSkeleton = () => (
 	<div
 		aria-hidden="true"
@@ -22,5 +29,18 @@ export const AgentCardSkeleton = () => (
 			<Skeleton className="h-5 w-10 motion-reduce:animate-none" />
 		</div>
 		<Skeleton className="mt-auto h-4 w-24 motion-reduce:animate-none" />
+	</div>
+);
+
+export const AgentMarketSkeleton = () => (
+	<div>
+		<p className="sr-only" role="status">
+			{messages.market.loading}
+		</p>
+		<div className={MARKET_GRID_CLASSES}>
+			{SKELETON_KEYS.map((key) => (
+				<AgentCardSkeleton key={key} />
+			))}
+		</div>
 	</div>
 );

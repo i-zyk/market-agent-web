@@ -1,6 +1,6 @@
 "use client";
 
-import type { Category } from "@market-agent-web/api-client";
+import type { Category, Tag } from "@market-agent-web/api-client";
 import { useSearchParams } from "next/navigation";
 import { startTransition, useEffect, useState } from "react";
 
@@ -99,15 +99,23 @@ export const useMarketFilters = (categories?: readonly Category[]) => {
 				: { ...current, categoryId, tagIds: [], page: 1 }
 		);
 
-	const setTagIds = (tagIds: string[]) =>
-		replaceFilters(categories, (current) => ({ ...current, tagIds, page: 1 }));
+	const toggleTag = (tag: Tag) =>
+		replaceFilters(categories, (current) => {
+			if (current.categoryId !== tag.categoryId) {
+				return current;
+			}
+			const tagIds = current.tagIds.includes(tag.id)
+				? current.tagIds.filter((id) => id !== tag.id)
+				: [...current.tagIds, tag.id];
+			return { ...current, tagIds, page: 1 };
+		});
 
-	const setFreeOnly = (freeOnly: boolean) =>
-		replaceFilters(categories, (current) =>
-			current.freeOnly === freeOnly
-				? current
-				: { ...current, freeOnly, page: 1 }
-		);
+	const toggleFreeOnly = () =>
+		replaceFilters(categories, (current) => ({
+			...current,
+			freeOnly: !current.freeOnly,
+			page: 1,
+		}));
 
 	const clearFilters = () => {
 		setDraft(null);
@@ -126,8 +134,8 @@ export const useMarketFilters = (categories?: readonly Category[]) => {
 		searchText: activeDraft?.value ?? filters.keyword,
 		setKeyword,
 		setCategoryId,
-		setTagIds,
-		setFreeOnly,
+		toggleTag,
+		toggleFreeOnly,
 		clearFilters,
 		getPageHref,
 	};

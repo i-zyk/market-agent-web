@@ -1,3 +1,4 @@
+import { useRender } from "@base-ui/react/use-render";
 import type { Button } from "@market-agent-web/ui/components/button";
 import { buttonVariants } from "@market-agent-web/ui/components/button";
 import { cn } from "cn";
@@ -39,26 +40,29 @@ function PaginationItem({ ...props }: React.ComponentProps<"li">) {
 type PaginationLinkProps = {
 	isActive?: boolean;
 } & Pick<React.ComponentProps<typeof Button>, "size"> &
-	React.ComponentProps<"a">;
+	useRender.ComponentProps<"a">;
 
 function PaginationLink({
 	className,
 	isActive,
+	render,
 	size = "icon",
 	...props
 }: PaginationLinkProps) {
-	return (
-		<a
-			aria-current={isActive ? "page" : undefined}
-			className={cn(
+	return useRender({
+		defaultTagName: "a",
+		render,
+		props: {
+			"aria-current": isActive ? "page" : undefined,
+			className: cn(
 				buttonVariants({ size, variant: isActive ? "outline" : "ghost" }),
 				className
-			)}
-			data-active={isActive}
-			data-slot="pagination-link"
-			{...props}
-		/>
-	);
+			),
+			"data-active": isActive,
+			"data-slot": "pagination-link",
+			...props,
+		},
+	});
 }
 
 function PaginationPrevious({
