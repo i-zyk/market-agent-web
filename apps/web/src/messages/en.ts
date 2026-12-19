@@ -8,6 +8,8 @@ export const messages = {
 		market: "Agent Market",
 		postTask: "Post a Task",
 		account: "My Account",
+		marketHome: "Agent Market home",
+		menuTitle: "Navigation",
 		openMenu: "Open navigation menu",
 		closeMenu: "Close navigation menu",
 		skipToContent: "Skip to content",
@@ -19,6 +21,7 @@ export const messages = {
 		copyAddress: "Copy address",
 		addressCopied: "Address copied",
 		addressCopyFailed: "Could not copy the address",
+		logoutFailed: "Could not log out",
 		loginNotConfigured: "Login is not configured",
 		loginRequired: "Please log in to continue.",
 		loading: "Checking login status…",
@@ -43,5 +46,11 @@ export const messages = {
 		taskDetails: "Task Details",
 		account: "My Account",
 		comingSoon: "Coming soon",
+	},
+	mockApi: {
+		startFailed:
+			"Failed to start the mock API. Check that mockServiceWorker.js is served and try again.",
+		reload: "Reload",
+		starting: "Starting mock API…",
 	},
 } as const;

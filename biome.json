@@ -112,7 +112,11 @@
       }
     },
     {
-      "includes": ["packages/ui/src/components/dialog.tsx"],
+      "includes": [
+        "packages/ui/src/components/avatar.tsx",
+        "packages/ui/src/components/dialog.tsx",
+        "packages/ui/src/components/sheet.tsx"
+      ],
       "formatter": { "enabled": false },
       "assist": {
         "actions": {

@@ -35,9 +35,21 @@ export default function RootLayout({
 				className={`${geistSans.variable} ${geistMono.variable} antialiased`}
 			>
 				<Providers>
-					<div className="grid h-svh grid-rows-[auto_1fr]">
+					<div className="flex min-h-svh flex-col">
+						<a
+							className="focus:bg-background focus:outline-ring sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:px-3 focus:py-2 focus:outline-2"
+							href="#main-content"
+						>
+							{messages.nav.skipToContent}
+						</a>
 						<Header />
-						{children}
+						<main
+							className="mx-auto w-full max-w-7xl flex-1 px-4"
+							id="main-content"
+							tabIndex={-1}
+						>
+							{children}
+						</main>
 					</div>
 				</Providers>
 			</body>

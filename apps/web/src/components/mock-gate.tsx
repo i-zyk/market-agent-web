@@ -5,6 +5,7 @@ import { Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { isApiMockEnabled, startMockServiceWorker } from "@/lib/msw";
+import { messages } from "@/messages/en";
 
 type MockWorkerStatus = "starting" | "ready" | "failed";
 
@@ -47,12 +48,9 @@ const MockWorkerGate = ({ children }: { children: React.ReactNode }) => {
 				className="flex h-svh flex-col items-center justify-center gap-4 px-4 text-center"
 				role="alert"
 			>
-				<p className="text-sm">
-					Failed to start the mock API. Check that mockServiceWorker.js is
-					served and try again.
-				</p>
+				<p className="text-sm">{messages.mockApi.startFailed}</p>
 				<Button onClick={reloadPage} type="button" variant="outline">
-					Reload
+					{messages.mockApi.reload}
 				</Button>
 			</div>
 		);
@@ -61,7 +59,7 @@ const MockWorkerGate = ({ children }: { children: React.ReactNode }) => {
 	return (
 		<div className="flex h-svh items-center justify-center" role="status">
 			<Loader2 aria-hidden="true" className="animate-spin" />
-			<span className="sr-only">Starting mock API…</span>
+			<span className="sr-only">{messages.mockApi.starting}</span>
 		</div>
 	);
 };
