@@ -110,6 +110,22 @@
           }
         }
       }
+    },
+    {
+      "includes": ["packages/ui/src/components/dialog.tsx"],
+      "formatter": { "enabled": false },
+      "assist": {
+        "actions": {
+          "source": { "organizeImports": "off", "useSortedAttributes": "off" }
+        }
+      },
+      "linter": {
+        "rules": {
+          "nursery": { "useTailwindSortedClasses": "off" },
+          "style": { "useImportType": "off" },
+          "suspicious": { "noLeakedRender": "off" }
+        }
+      }
     }
   ]
 }

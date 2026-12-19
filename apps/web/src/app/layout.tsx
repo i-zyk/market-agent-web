@@ -4,6 +4,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "../index.css";
 import Header from "@/components/header";
 import Providers from "@/components/providers";
+import { messages } from "@/messages/en";
 
 const geistSans = Geist({
 	variable: "--font-geist-sans",
@@ -16,8 +17,11 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-	title: "market-agent-web",
-	description: "market-agent-web",
+	title: {
+		default: messages.app.name,
+		template: `%s · ${messages.app.name}`,
+	},
+	description: messages.app.description,
 };
 
 export default function RootLayout({
