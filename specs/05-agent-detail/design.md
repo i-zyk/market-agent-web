@@ -14,7 +14,7 @@
 
 ## 方案概述
 
-- `app/agents/[agentId]/page.tsx`：服务端组件，读取 `params`（Next.js 16 中 `params` 为 Promise，按 `node_modules/next/dist/docs/` 确认写法），渲染客户端组件 `<AgentDetailView agentId={...} />`；静态 `metadata` 为通用标题。
+- `app/agents/[agentId]/page.tsx`：服务端组件，读取 `params`（Next.js 16 中 `params` 为 Promise，按 `node_modules/next/dist/docs/` 确认写法），渲染客户端组件 `<AgentDetailView agentId={...} />`；`generateMetadata` 只看 `agentId` 格式、不取数据：合法 UUID 时为通用标题，格式非法（页面调用 `notFound()`）时为「Not found」，与 `app/not-found.tsx` 一致（任务 6 自测发现：页面调用 `notFound()` 时仍使用本页的元数据，静态通用标题会让非法 ID 的 404 页标题显示为「Agent Details」）。
 - `components/agent/agent-detail-view.tsx`：`useGetAgent(agentId)`；按 query 状态在 return 前算出要渲染的分支（骨架 / 404 / 错误 / 内容）。`ApiError.status === 404` 时调用 Next.js `notFound()` 不可行（客户端组件），暂按渲染统一的 `<NotFoundState />` 组件（同时供 `app/not-found.tsx` 使用）。
 - 数据到达后渲染 `<title>{agent.name} · Agent Market</title>`（React 19 会提升到 head）。
 - **USE FREE**：`components/agent/use-free-button.tsx` 导出 `useAddFreeAgent(agentId)` 和展示组件 `UseFreeButton`。`useAddFreeAgent` 用 R03 的 `requireAuth` 包装点击、调用 `useAddUsedAgent()` mutation（`PUT /me/used-agents/{agentId}`）；PUT 成功后先 `cancelQueries` 详情查询（避免登录后重新获取的旧响应覆盖），再 `setQueryData` 把 `usedByMe` 置为 `true`、toast 成功，然后 `invalidateQueries` 详情和「我在用的 Agent」列表；请求中按钮 `disabled` + loading 图标，并用 ref 防止连续点击重复请求。成功、失败处理写在 mutation 选项里（组件卸载后仍执行）。

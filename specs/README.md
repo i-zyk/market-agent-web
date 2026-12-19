@@ -10,7 +10,7 @@
 | R02 | [接口客户端与 Mock](02-api-client-and-mock/requirements.md) | R01 | - [✅] |
 | R03 | [登录与全局框架](03-auth-and-app-shell/requirements.md) | R01、R02 | - [ ] |
 | R04 | [Agent 市场](04-agent-market/requirements.md) | R02、R03 | - [✅] |
-| R05 | [Agent 详情](05-agent-detail/requirements.md) | R02、R03、R04 | - [ ] |
+| R05 | [Agent 详情](05-agent-detail/requirements.md) | R02、R03、R04 | - [✅] |
 | R06 | [上传与编辑 Agent](06-agent-upload-edit/requirements.md) | R02、R03、R04、R05 | - [ ] |
 | R07 | [发布任务](07-task-publish/requirements.md) | R02、R03、R06 | - [ ] |
 | R08 | [任务详情](08-task-detail/requirements.md) | R02、R03、R04、R05 | - [ ] |
