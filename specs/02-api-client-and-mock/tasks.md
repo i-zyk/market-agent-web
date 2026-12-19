@@ -38,7 +38,19 @@
   - 说明：`matching.ts` 单元测试（需求 4.1 示例：任务 `[文案, 英文]` 匹配 A `[文案, 英文, 翻译]`、不匹配 B `[文案]`；不同分类不匹配；下架的 Agent 不产生新匹配、不计入匹配数量，但已建立的匹配在 matched-agents 中仍返回；排序按多余 Tag 数、再按上架时间）；`custom-fetch` 测试（拼接 base URL；有/无 token 时的请求头；只传 `getAccessToken` 时保留已配置的 `baseUrl`；非 2xx 抛 `ApiError` 且解析 `fieldErrors`；非 JSON 错误体；网络错误；2xx 响应体读取中断为 `network_error`；读取成功或错误响应体时被取消原样抛 `AbortError`）；`mocks/auth.ts` 测试（`createMockAccessToken` 生成的 token 能被 `readMockTokenSubject` 解析出同一 `sub`；非法 token 返回 `null`）；store 测试（写操作后读到变化、写入 localStorage 后重新加载仍在、损坏数据重置为种子）；handlers 测试（`/agents` 的 `tagIds` AND 语义、`freeOnly`、`keyword`、分页 total；需登录接口无 token 返回 401；非发布者取 results 返回 403；`PUT /me/used-agents/{agentId}` 在 HTTP 层断言状态码：无 token 401、不存在 404、付费或已下架 409、免费上架 204 且重复调用仍为 204；`tagIds` 以 `a%2Cb` 编码发出时按两个 Tag 筛选）；query-client 测试（查询失败弹 toast 且点击 Retry 触发 refetch，404 不弹）；手动核对 `NEXT_PUBLIC_API_MOCK=false` 时生产构建首屏 chunk 中不含 msw
   - 对应验收标准：R02-AC2 ~ R02-AC11
   - 测试：turbo run test check-types --force（api-client vitest 6 文件 70 项：custom-fetch 12、auth 14、store 11、matching 7、handlers 24、node 2；web vitest 3 文件 7 项，含 query-client 4 项；api-client、ui、web check-types）、pnpm check（104 个文件 0 错误，仅 apps/fumadocs 既有 4 warning、2 info）、git diff --check、NEXT_PUBLIC_API_MOCK=false 生产构建后首页 index.html 引用的 8 个首屏 chunk 均不含 msw/setupWorker/mockServiceWorker（msw 只在按需加载的独立 chunk 中）、pnpm test:e2e（Playwright chromium 1 项），通过（第 1 轮）
-- [ ] 8. 自测并对照 requirements.md 逐条验收
+- [✅] 8. 自测并对照 requirements.md 逐条验收
+  - 测试：`pnpm check`、`pnpm exec turbo run test check-types --force`、`pnpm test:e2e`、`NEXT_PUBLIC_API_MOCK=false pnpm --filter web build`，并核对 OpenAPI 与隔离目录的 Orval 生成结果。79 项单元和组件测试、2 项 Chromium 测试及类型检查均通过。浏览器临时验收用例已移除。通过（第 1 轮）。
+  - R02-AC1：workspace 包名和 `src/` 导出路径正确，OpenAPI 与设计文档的 18 个接口逐一对应，129 处本地引用均可解析。
+  - R02-AC2：在隔离目录用项目 Orval 配置生成两次，52 个请求、类型、查询 hooks 和 MSW 相关文件的路径和内容均与仓库一致。
+  - R02-AC3：核对了 70 个 camelCase 字段、5 处日期或时间格式、请求与响应的字符串金额，以及 6 个列表接口的分页参数。分类接口无分页参数。
+  - R02-AC4：`providers.test.tsx` 验证使用 `NEXT_PUBLIC_API_URL`，`custom-fetch.test.ts` 验证 URL 拼接和有无 Bearer token 时的请求头。
+  - R02-AC5：`custom-fetch.test.ts` 验证非 2xx 的 `ApiError` 及字段错误，`mock-api.test.tsx` 验证生成的请求函数将 Mock 错误传给组件。
+  - R02-AC6：Mock 模式的 Chromium 验收通过浏览器 Worker 访问了 18 个接口。关闭 Mock 的生产构建中，首页 HTML 和首屏引用的 8 个 JS 文件均无 MSW worker 标记。
+  - R02-AC7：在浏览器创建、编辑、上下架 Agent，添加和移除在用 Agent，发布任务并选定结果，刷新后确认读接口返回持久化的数据。
+  - R02-AC8：核对种子数据满足分类、Tag、免费与付费上架 Agent、任务数量与状态要求，并确认有种子任务返回多条结果。
+  - R02-AC9：匹配单测、接口测试和浏览器验收覆盖分类与 Tag 过滤、上架计数、匹配排序及下架后保留已有匹配。
+  - R02-AC10：`query-client.test.tsx` 验证错误 toast、Retry、手动查询、404 和 `meta` 跳过逻辑。401、403 的跳过行为见任务 5 的验证记录。
+  - R02-AC11：API 客户端的 72 项测试和 Web 的 7 项测试通过。Node 和组件测试经同一组 Mock handler 获取接口结果。
 - CR（2026-12-18）：Codex 提出 1 条，采纳 1 条（根 `api:generate` 与包内 `generate` 脚本在 `orval.config.ts` 出现前必然失败，已挪到任务 3.2）；不采纳：无
 - CR（2026-12-18）：Codex 提出 4 条，采纳 3 条（截止日期「今天」的后端判断规则：openapi.yaml 写明后端只拒绝早于 UTC−12 当前日期的值；mock 错误状态：任务 4.4 写明 resolver 抛出 `HttpResponse.json` 返回 401/404/409，任务 7 补 HTTP 层状态码测试；`tagIds` 实际被编码为 `a%2Cb`：openapi.yaml 写明先解码再拆分，更正 design.md 的说明，任务 7 补测试）；不采纳：`AgentDetail` 显式拒绝 `endpoint`（OpenAPI 3.0 在 allOf 组合下无法只对公开响应禁止该字段，`additionalProperties: false` 会连带拒绝 `OwnedAgent` 的字段，改结构与 design.md 数据模型冲突；项目没有响应契约校验，R05-AC2 由后端实现和 R05 的组件/mock 测试保证）
 - CR（2026-12-18）：Codex 提出 3 条，采纳 3 条（`configureApiClient` 改为按字段增量更新，R03 只注入 `getAccessToken` 时不再把 `baseUrl` 重置为相对路径；2xx 响应体读取时连接中断包装为 `network_error`；读取错误响应体时被取消原样抛 `AbortError`，不再变成 `http_<status>`；design.md 补充对应细节，任务 7 补测试点）；不采纳：无
@@ -46,3 +58,4 @@
 - CR（2026-12-18）：Codex 提出 3 条，采纳 3 条（store 损坏判定补充嵌套结构：分类 `tags` 的每个元素须有字符串 `id`/`name`/`categoryId`，`tagIds`/`matchedAgentIds` 的元素须为字符串，否则重置为种子，避免 `tags: [null]` 持续 500；整数、布尔、枚举查询参数区分「未传」和「空值」，`?page=`、`?pageSize=%20`、`?freeOnly=`、`?status=` 返回字段级 400，`keyword`/`categoryId`/`tagIds` 仍视空值为未筛选；`ValidAgentInput`/`ValidTaskInput` 改为由生成的 `AgentInput`/`TaskInput` 推导，只覆盖规范化后的 `deadline`）；不采纳：无
 - CR（2026-12-18）：Codex 提出 3 条，采纳 2 条（全局 Retry 改为按 `queryHash` 取出查询直接 `fetch`，修复 `enabled: false` + 手动 `refetch()` 的查询点 Retry 无反应，补 `query-client.test.tsx`；补 `providers.test.tsx` 验证加载 `Providers` 后请求发往 `ENV.NEXT_PUBLIC_API_URL`，端到端测试构建时注入不可解析的 `NEXT_PUBLIC_API_URL`（`http://api.e2e.test`）并向该地址发请求，证明由 Service Worker 回答；design.md 同步）；不采纳：Playwright 构建改用独立输出目录（design.md 任务 6 已明确记录 mock 构建会写进 `apps/web/.next`、之后手动 `next start` 前需重新构建；部署和 `pnpm build` 都会重新构建或从 turbo 缓存恢复正式产物；改 `distDir` 属于构建配置变更，且 Next.js 构建时会把新的 distDir 类型目录写进 tsconfig.json，超出本次范围）
 - CR（2026-12-18）：Codex 提出 4 条，采纳 4 条（handlers 测试补经生成客户端请求 `GET /agents/matching-count`，断言只计上架 Agent 的数量并覆盖路由顺序；store 测试补不传 `storage` 时默认使用 `window.localStorage` 持久化、新建 store 能读回修改；custom-fetch 取消测试的 `ReadableStream` 设 `highWaterMark: 0`，确保在读取响应体期间才触发取消；query-client 404 测试断言错误状态确为 404）；不采纳：无
+- CR（2026-12-19）：Codex 在独立会话审查工作区，提出 0 条，采纳 0 条。
