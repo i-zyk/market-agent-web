@@ -1,6 +1,9 @@
 import type { AgentDetail } from "@market-agent-web/api-client";
-import { getGetAgentQueryKey } from "@market-agent-web/api-client";
-import { screen, waitFor, within } from "@testing-library/react";
+import {
+	getGetAgentQueryKey,
+	getGetMyAgentQueryKey,
+} from "@market-agent-web/api-client";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -79,6 +82,41 @@ it("prefills every current value, including the endpoint", async () => {
 			.getByRole("switch", { name: "Free to use" })
 			.getAttribute("aria-checked")
 	).toBe(String(ownAgent.isFree));
+});
+
+it("hides the cached endpoint when a later edit request is unauthorized", async () => {
+	const sessionExpired = vi.fn(() => false);
+	interceptFetch((input, init, mswFetch) => {
+		if (
+			sessionExpired() &&
+			typeof input === "string" &&
+			new URL(input).pathname === `${MY_AGENT_PATH}${ownAgent.id}`
+		) {
+			return Promise.resolve(
+				Response.json(
+					{ code: "unauthorized", message: "Session expired" },
+					{ status: 401 }
+				)
+			);
+		}
+		return mswFetch(input, init);
+	});
+	const queryClient = renderWithAuth(<EditAgentPage agentId={ownAgent.id} />);
+	const endpoint = await screen.findByRole("textbox", { name: "Endpoint URL" });
+	expect(endpoint).toHaveProperty("value", ownAgent.endpoint);
+
+	sessionExpired.mockReturnValue(true);
+	await act(async () => {
+		await queryClient.invalidateQueries({
+			queryKey: getGetMyAgentQueryKey(ownAgent.id),
+		});
+	});
+
+	expect((await screen.findByRole("alert")).textContent).toBe(
+		"Your session has expired. Please log in again."
+	);
+	expect(screen.queryByRole("textbox", { name: "Endpoint URL" })).toBeNull();
+	expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
 });
 
 it("saves with PATCH, refreshes the details and opens them", async () => {

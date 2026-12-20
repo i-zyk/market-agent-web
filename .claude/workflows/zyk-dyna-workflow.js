@@ -237,6 +237,7 @@ const PROMPT = {
 执行 W3。补充规则：
 - 并行最多 ${MAX_PARALLEL} 个 feature。
 - 把本批写进状态文件的 batch，每项格式：{"feature": "...", "tasks": [...], "wholeFeature": true|false, "how": "serial"|"parallel", "status": "pending"}。
+- 确定并行且本批至少有两个 feature 时，先为每项补充 worktree（${P}/.workflow/wt/<feature>）和 branch（wf-tmp/<feature>），把完整 batch 和 node="W4b" 一起保存后再返回。本步骤不创建 worktree。只返回已保存的批次。
 - action：有可做的返回 "batch"，并给出 how 和 items；全部完成返回 "done"；被依赖卡住时按规范暂停，返回 status="paused"、action="blocked"。
 - 还有未提交的改动，却没有可做的 feature（不应出现）：按「暂停」处理。`,
 
@@ -268,7 +269,7 @@ ${JSON.stringify(wts, null, 2)}
 执行 W4b 第 2～5 步：
 - 按 feature 序号，依次取回 status 为 "ok" 的改动；取回成功的，把状态文件 batch 里对应项的 status 改为 "developed"。
 - status 为 "failed"、agent 异常退出、改动应用失败的 feature：batch 里对应项的 status 改为 "pending"、how 改为 "serial"，写进 fallback。
-- status 为 "needs_confirm" 的 feature：同样改为 pending / serial 并写进 fallback，同时按「暂停」处理，在 question 里附上它的计划，请用户确认。
+- status 为 "needs_confirm" 的 feature：同样改为 pending / serial 并写进 fallback。完成改动取回和清理后，再保存 paused={"node":"W4a","reason":"<待确认原因>"}，返回 status="paused"，在 question 里附上待确认计划。恢复时由 W4a 接收答复。
 - 子 agent 交回的 lessons 追加到状态文件的 lessons 数组（W7a 会写入 AGENTS.md）。
 - 清理所有 worktree（不存在的跳过）和它们的临时分支。
 - 结束时：fallback 不为空就把 node 改为 "W4a"，否则改为 "W6"。`,
@@ -476,7 +477,8 @@ for (let step = 0; step < MAX_STEPS; step++) {
         agent(PROMPT.W4bDev(it, wts[i].worktree), { label: `W4b ${it.feature}`, phase: '批次循环', schema: DEV })))
       devs.forEach((d, i) => log(`W4b ${items[i].feature}：${d ? `${d.status}，${d.summary.split('\n')[0]}` : 'agent 异常退出'}`))
       const m = await run('W4b', PROMPT.W4bMerge(devs, wts), { label: 'W4b 取回改动', phase: '批次循环', schema: MERGE })
-      if (bad(m)) return paused('W4b', m)
+      if (!m) return paused('W4b', m)
+      if (m.status === 'paused') return paused('W4a', m)
       note('W4b', m)
       node = m.fallback && m.fallback.length > 0 ? 'W4a' : 'W6'
     } else {

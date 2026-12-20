@@ -142,6 +142,35 @@ it("hides results from a guest viewing the publisher's task", async () => {
 	).toBe(false);
 });
 
+it("reloads task details without refetching private results after logout", async () => {
+	signInMockUser();
+	const user = userEvent.setup();
+	const fetchSpy = spyOnFetch();
+	renderTaskDetail(walletTask.id, <TestLogoutButton />);
+	const results = await screen.findByRole("region", { name: "Results" });
+	await within(results).findAllByRole("article");
+
+	fetchSpy.mockClear();
+	await user.click(screen.getByRole("button", { name: LOG_OUT_LABEL }));
+	expect(await findHeading(walletTask.title)).toBeTruthy();
+
+	await waitFor(() =>
+		expect(
+			fetchSpy.mock.calls.some(
+				([input, init]) =>
+					isTaskDetailRequest(input, init, walletTask.id) &&
+					!new Headers(init?.headers).has("Authorization")
+			)
+		).toBe(true)
+	);
+	expect(screen.queryByRole("region", { name: "Results" })).toBeNull();
+	expect(
+		fetchSpy.mock.calls.some(([input]) =>
+			isTaskResultsRequest(input, walletTask.id)
+		)
+	).toBe(false);
+});
+
 it("lists matched agents in server order with the matching rule", async () => {
 	renderTaskDetail(walletTask.id);
 

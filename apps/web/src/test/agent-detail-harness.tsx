@@ -127,14 +127,16 @@ export const renderAgentDetail = (agentId: string, extra?: ReactNode) => {
 	const queryClient = new QueryClient({
 		defaultOptions: { queries: { retryDelay: 0 } },
 	});
-	render(
-		<QueryClientProvider client={queryClient}>
-			<MockAuthProvider>
-				<ApiAuthBridge />
-				<AgentDetailView agentId={agentId} />
-				{extra}
-			</MockAuthProvider>
-		</QueryClientProvider>
-	);
-	return queryClient;
+	const { rerender } = render(<AgentDetailView agentId={agentId} />, {
+		wrapper: ({ children }: { children: ReactNode }) => (
+			<QueryClientProvider client={queryClient}>
+				<MockAuthProvider>
+					<ApiAuthBridge />
+					{children}
+					{extra}
+				</MockAuthProvider>
+			</QueryClientProvider>
+		),
+	});
+	return { queryClient, leaveDetail: () => rerender(null) };
 };

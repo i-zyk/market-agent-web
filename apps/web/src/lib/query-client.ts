@@ -11,6 +11,8 @@ import { toast } from "sonner";
 declare module "@tanstack/react-query" {
 	interface Register {
 		queryMeta: {
+			/** 会话变化后移除查询，等新会话确认资源归属后再请求。 */
+			requiresFreshOwnership?: boolean;
 			/** 为 `true` 时查询失败不弹全局 toast，由页面自己展示错误状态（如 R07 匹配数量）。 */
 			skipGlobalErrorToast?: boolean;
 		};

@@ -27,11 +27,16 @@ import { messages } from "@/messages/en";
 import { AgentForm } from "./agent-form";
 import { refreshAgentCaches } from "./create-agent-page";
 
+const UNAUTHORIZED_STATUS = 401;
 const FORBIDDEN_STATUS = 403;
 const NOT_FOUND_STATUS = 404;
 const MAX_QUERY_RETRIES = 3;
 /** 这些结果是确定的，不重试。 */
-const FINAL_STATUSES: ReadonlySet<number> = new Set([401, 403, 404]);
+const FINAL_STATUSES: ReadonlySet<number> = new Set([
+	UNAUTHORIZED_STATUS,
+	FORBIDDEN_STATUS,
+	NOT_FOUND_STATUS,
+]);
 
 const hasStatus = (error: unknown, status: number): boolean =>
 	isApiError(error) && error.status === status;
@@ -137,7 +142,13 @@ export const EditAgentPage = ({ agentId }: { agentId: string }) => {
 	};
 
 	let content: React.ReactNode = <EditSkeleton />;
-	if (agent.data && categories.data) {
+	if (hasStatus(agent.error, UNAUTHORIZED_STATUS)) {
+		content = (
+			<Empty className="border">
+				<p role="alert">{messages.agentForm.sessionExpired}</p>
+			</Empty>
+		);
+	} else if (agent.data && categories.data) {
 		const { pruned, values } = toEditValues(agent.data, categories.data);
 		content = (
 			<AgentForm

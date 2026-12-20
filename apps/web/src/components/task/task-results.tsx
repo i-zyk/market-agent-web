@@ -84,6 +84,7 @@ export const TaskResults = ({ task }: { task: Task }) => {
 		{
 			query: {
 				enabled: task.ownedByMe,
+				meta: { requiresFreshOwnership: true },
 				placeholderData: keepPreviousPage(
 					getListTaskResultsQueryKey(task.id)[0]
 				),

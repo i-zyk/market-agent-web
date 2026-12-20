@@ -25,18 +25,24 @@ const isNotFoundError = (error: unknown): boolean =>
 const shouldRetry = (failureCount: number, error: unknown): boolean =>
 	!isNotFoundError(error) && failureCount < MAX_QUERY_RETRIES;
 
-const TaskContent = ({ task }: { task: Task }) => (
+const TaskContent = ({
+	showResults,
+	task,
+}: {
+	showResults: boolean;
+	task: Task;
+}) => (
 	<article className="min-w-0 space-y-6 py-6 sm:py-8">
 		<title>{messages.taskDetail.documentTitle(task.title)}</title>
 		<TaskInfo task={task} />
 		<MatchedAgents taskId={task.id} />
 		{/* 是否发布者以后端返回的 ownedByMe 为准；非发布者不渲染结果区，也就不会请求结果接口（R08-AC8）。 */}
-		{task.ownedByMe ? <TaskResults task={task} /> : null}
+		{showResults ? <TaskResults task={task} /> : null}
 	</article>
 );
 
 export const TaskDetailView = ({ taskId }: { taskId: string }) => {
-	const { ready } = useAuth();
+	const { authenticated, ready } = useAuth();
 	// 等登录状态恢复后再请求：否则真实模式下请求可能不带 token，发布者会先被当成访客（ownedByMe=false）。
 	const task = useGetTask(taskId, {
 		query: { enabled: ready, retry: shouldRetry },
@@ -54,7 +60,12 @@ export const TaskDetailView = ({ taskId }: { taskId: string }) => {
 		);
 	}
 	if (task.data) {
-		return <TaskContent task={task.data} />;
+		return (
+			<TaskContent
+				showResults={authenticated && task.data.ownedByMe}
+				task={task.data}
+			/>
+		);
 	}
 	if (task.isError) {
 		const retry = async () => {

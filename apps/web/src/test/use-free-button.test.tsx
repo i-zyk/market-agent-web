@@ -259,3 +259,32 @@ it("ignores an add that finishes after the user logged out", async () => {
 	expect(success).not.toHaveBeenCalled();
 	expect(screen.queryByRole("button", { name: "Added" })).toBeNull();
 });
+
+it("ignores an add after leaving the detail page and logging out", async () => {
+	signInMockUser();
+	const user = userEvent.setup();
+	const success = vi.spyOn(toast, "success");
+	const agent = findSeedAgent("Catalog Scribe");
+	const putResponse = createGate();
+	interceptFetch(async (input, init, mswFetch) => {
+		const response = await mswFetch(input, init);
+		if (isAddUsedAgentRequest(input, init, agent.id)) {
+			await putResponse.opened;
+		}
+		return response;
+	});
+	const { leaveDetail, queryClient } = renderAgentDetail(
+		agent.id,
+		<TestLogoutButton />
+	);
+
+	await user.click(await screen.findByRole("button", { name: "USE FREE" }));
+	const [addMutation] = queryClient.getMutationCache().getAll();
+	expect(addMutation?.state.status).toBe("pending");
+	leaveDetail();
+	await user.click(screen.getByRole("button", { name: LOG_OUT_LABEL }));
+	putResponse.open();
+
+	await waitFor(() => expect(addMutation?.state.status).toBe("success"));
+	expect(success).not.toHaveBeenCalled();
+});

@@ -9,11 +9,12 @@ import { isApiError } from "@market-agent-web/api-client/api-error";
 import { Button } from "@market-agent-web/ui/components/button";
 import { useQueryClient } from "@tanstack/react-query";
 import { Check, Loader2 } from "lucide-react";
-import { useLayoutEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { toast } from "sonner";
 
 import { useRequireAuth } from "@/hooks/use-require-auth";
 import { useAuth } from "@/lib/auth/auth-context";
+import { getSessionAccount } from "@/lib/auth/session-account";
 import { messages } from "@/messages/en";
 
 const UNAUTHORIZED_STATUS = 401;
@@ -43,29 +44,18 @@ export const useAddFreeAgent = (agentId: string) => {
 	const { authenticated, user } = useAuth();
 	const account = authenticated ? (user?.id ?? null) : null;
 	const inFlight = useRef<boolean>(false);
-	// 当前登录账号和发出 PUT 时的账号。登录完成的回调可能先于登录状态的重新渲染执行，
-	// 那时记不到账号（null），只要求请求返回时仍是登录状态。
-	const currentAccount = useRef<string | null>(account);
+	const pendingAdd = useRef<boolean>(false);
 	const submittedAccount = useRef<string | null>(null);
-
-	useLayoutEffect(() => {
-		currentAccount.current = account;
-	}, [account]);
 
 	/**
 	 * 请求返回前账号已变化（登出或换号）时，结果不属于当前会话：`ApiAuthBridge` 会清空
 	 * mutation 缓存，但不会取消进行中的请求，这里不再写缓存、不再 toast，避免访客看到「Added」。
 	 */
-	const isSubmittingSession = (): boolean => {
-		const { current } = currentAccount;
-		if (current === null) {
-			return false;
-		}
-		const { current: submitted } = submittedAccount;
-		return submitted === null || submitted === current;
-	};
+	const isSubmittingSession = (): boolean =>
+		submittedAccount.current !== null &&
+		submittedAccount.current === getSessionAccount();
 
-	const mutation = useAddUsedAgent({
+	const { isPending, mutate } = useAddUsedAgent({
 		mutation: {
 			onSuccess: async (_data, variables) => {
 				if (!isSubmittingSession()) {
@@ -103,18 +93,42 @@ export const useAddFreeAgent = (agentId: string) => {
 		},
 	});
 
-	const add = () => {
-		requireAuth(() => {
+	const submit = useCallback(
+		(sessionAccount: string) => {
+			pendingAdd.current = false;
 			if (inFlight.current) {
 				return;
 			}
 			inFlight.current = true;
-			submittedAccount.current = currentAccount.current;
-			mutation.mutate({ agentId });
+			submittedAccount.current = sessionAccount;
+			mutate({ agentId });
+		},
+		[agentId, mutate]
+	);
+
+	useEffect(() => {
+		if (
+			pendingAdd.current &&
+			account !== null &&
+			account === getSessionAccount()
+		) {
+			submit(account);
+		}
+	}, [account, submit]);
+
+	const add = () => {
+		requireAuth(() => {
+			const sessionAccount = getSessionAccount();
+			// 登录完成回调可能先执行。等 ApiAuthBridge 写入新账号后再发请求。
+			if (sessionAccount === null) {
+				pendingAdd.current = true;
+				return;
+			}
+			submit(sessionAccount);
 		});
 	};
 
-	return { add, isAdding: mutation.isPending };
+	return { add, isAdding: isPending };
 };
 
 interface UseFreeButtonProps {

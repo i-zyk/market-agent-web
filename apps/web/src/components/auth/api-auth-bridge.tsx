@@ -26,7 +26,11 @@ export const ApiAuthBridge = () => {
 			return;
 		}
 		queryClient.removeQueries({
-			predicate: (query) => query.getObserversCount() === 0,
+			// Drop result queries even while observed. The new session must first
+			// reload the task and establish ownership before fetching its results.
+			predicate: (query) =>
+				query.getObserversCount() === 0 ||
+				query.meta?.requiresFreshOwnership === true,
 		});
 		queryClient.getMutationCache().clear();
 		// Reset mounted observers so they refetch using the new session.
