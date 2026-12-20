@@ -62,3 +62,18 @@ export const clearServerError = (field: AnyFieldApi): void => {
 		errorSourceMap: { ...previous.errorSourceMap, onServer: undefined },
 	}));
 };
+
+/**
+ * 去掉提交后又被改过的字段上的后端错误。表单在请求期间仍可编辑：针对提交时旧值的错误如果写到新值上，
+ * 新值的变化事件已经过去，错误不会再被清除，会一直挡住再次提交。表单里没有的字段的错误原样保留。
+ */
+export const keepUnchangedFieldErrors = <TField extends string>(
+	fieldErrors: readonly ApiFieldError[],
+	isField: (field: string) => field is TField,
+	isUnchanged: (field: TField) => boolean
+): ApiFieldError[] =>
+	fieldErrors.filter(({ field }) => !isField(field) || isUnchanged(field));
+
+/** 按内容比较字段值（Tag 是数组，不能按引用比较）。 */
+export const isSameFieldValue = (a: unknown, b: unknown): boolean =>
+	JSON.stringify(a) === JSON.stringify(b);

@@ -12,9 +12,9 @@
 | R04 | [Agent 市场](04-agent-market/requirements.md) | R02、R03 | - [✅] |
 | R05 | [Agent 详情](05-agent-detail/requirements.md) | R02、R03、R04 | - [✅] |
 | R06 | [上传与编辑 Agent](06-agent-upload-edit/requirements.md) | R02、R03、R04、R05 | - [✅] |
-| R07 | [发布任务](07-task-publish/requirements.md) | R02、R03、R06 | - [ ] |
+| R07 | [发布任务](07-task-publish/requirements.md) | R02、R03、R06 | - [✅] |
 | R08 | [任务详情](08-task-detail/requirements.md) | R02、R03、R04、R05 | - [✅] |
-| R09 | [个人中心](09-user-center/requirements.md) | R02、R03、R04、R05、R08 | - [ ] |
+| R09 | [个人中心](09-user-center/requirements.md) | R02、R03、R04、R05、R08 | - [✅] |
 
 ## 建议开发顺序
 

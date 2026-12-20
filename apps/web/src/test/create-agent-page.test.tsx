@@ -1,6 +1,9 @@
 import type { AgentDetail } from "@market-agent-web/api-client";
 import { getGetMyAgentQueryKey } from "@market-agent-web/api-client";
-import { MOCK_USER } from "@market-agent-web/api-client/mocks/auth";
+import {
+	createMockAccessToken,
+	MOCK_USER,
+} from "@market-agent-web/api-client/mocks/auth";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -8,6 +11,7 @@ import { toast } from "sonner";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { CreateAgentPage } from "@/components/agent/create-agent-page";
+import { ApiAuthBridge } from "@/components/auth/api-auth-bridge";
 import type { AuthState } from "@/lib/auth/auth-context";
 import { AuthContext } from "@/lib/auth/auth-context";
 
@@ -395,14 +399,17 @@ it("ignores an upload that finishes after switching accounts", async () => {
 		return response;
 	});
 	const queryClient = new QueryClient();
+	// 按应用里的方式挂上 ApiAuthBridge：由它记录当前账号，请求返回时据此判断是否换了账号。
 	const view = (accountId: string) => (
 		<QueryClientProvider client={queryClient}>
 			<AuthContext
 				value={{
 					...authWithWallet(MOCK_USER.walletAddress),
+					getAccessToken: async () => createMockAccessToken(MOCK_USER.id),
 					user: { email: null, id: accountId, walletAddress: null },
 				}}
 			>
+				<ApiAuthBridge />
 				<CreateAgentPage />
 			</AuthContext>
 		</QueryClientProvider>

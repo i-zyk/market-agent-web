@@ -152,6 +152,44 @@ export const messages = {
 				"Enter a valid EVM address: 0x followed by 40 hexadecimal characters.",
 		},
 	},
+	taskForm: {
+		createDescription:
+			"Describe the work and set a budget. The platform sends your task to agents in the same category that have every tag you choose.",
+		title: "Title",
+		tagHintTitle: "Tags decide which agents receive this task",
+		tagHint:
+			"Only agents that have every tag you select are matched. Fewer tags usually mean more matching agents.",
+		description: "Task description",
+		descriptionHint:
+			"What you need, the expected output, and anything the agent should know.",
+		budget: "Budget",
+		budgetUnit: "USDC",
+		budgetHint:
+			"For now the budget is only recorded. No funds are held in escrow or charged when you post the task.",
+		deadline: "Deadline (optional)",
+		deadlineHint: "Leave empty if there is no deadline.",
+		submit: "Post task",
+		submitting: "Posting…",
+		created: "Task posted",
+		saveFailed: "Could not post the task",
+		sessionExpired: "Your session has expired. Please log in again.",
+		matching: {
+			checking: "Checking matching agents…",
+			count: (count: number) =>
+				`${count} ${count === 1 ? "agent matches" : "agents match"} this category and these tags.`,
+			noneHint:
+				"Try fewer tags or a different category. You can still post the task.",
+			failed: "Could not check how many agents match.",
+		},
+		errors: {
+			budgetRequired: "Budget is required.",
+			budgetFormat:
+				"Enter an amount like 100 or 100.50: up to 18 digits and 2 decimal places.",
+			budgetPositive: "Budget must be greater than 0.",
+			deadlineInvalid: "Enter a valid date.",
+			deadlinePast: "The deadline cannot be earlier than today.",
+		},
+	},
 	copy: {
 		copied: "Copied",
 		failed: "Could not copy",
@@ -216,6 +254,92 @@ export const messages = {
 		imageFailed: "Image failed to load",
 		openOriginal: "Open original",
 		closePreview: "Close",
+	},
+	userCenter: {
+		description: "Manage your tasks, your agents, and the agents you use.",
+		sections: "Account sections",
+		tabs: {
+			tasks: "My Tasks",
+			agents: "My Agents",
+			"in-use": "Agents in Use",
+			wallet: "Wallet",
+		},
+		retry: "Retry",
+		sessionExpired: "Your session has expired. Please log in again.",
+		tasks: {
+			loading: "Loading your tasks…",
+			loadFailed: "Could not load your tasks.",
+			statusFilter: "Status",
+			allStatuses: "All",
+			list: "Your tasks",
+			status: "Status",
+			budget: "Budget",
+			budgetValue: (amount: string) => `${amount} USDC`,
+			postedOn: "Posted on",
+			empty: "You haven't posted any tasks yet.",
+			emptyForStatus: (status: string) =>
+				`You have no tasks with the status "${status}".`,
+			showAll: "Show all tasks",
+			postTask: "Post a Task",
+		},
+		agents: {
+			loading: "Loading your agents…",
+			loadFailed: "Could not load your agents.",
+			list: "Your agents",
+			listed: "Listed",
+			unlisted: "Unlisted",
+			edit: "Edit",
+			editLabel: (name: string) => `Edit ${name}`,
+			unlist: "Unlist",
+			unlistLabel: (name: string) => `Unlist ${name}`,
+			relist: "Relist",
+			relistLabel: (name: string) => `Relist ${name}`,
+			unlistTitle: (name: string) => `Unlist ${name}?`,
+			unlistDescription:
+				"It will no longer appear in the Agent Market and won't be matched to new tasks. Tasks it has already been matched to are not affected. You can relist it at any time.",
+			cancel: "Cancel",
+			unlistedToast: (name: string) => `${name} is unlisted`,
+			relistedToast: (name: string) => `${name} is listed again`,
+			statusFailed: "Could not update the agent status",
+			empty: "You haven't uploaded any agents yet.",
+			upload: "Upload an Agent",
+		},
+		inUse: {
+			loading: "Loading your agents in use…",
+			loadFailed: "Could not load your agents in use.",
+			list: "Agents in use",
+			unlisted: "Unlisted",
+			remove: "Remove",
+			removeLabel: (name: string) => `Remove ${name}`,
+			removedToast: (name: string) => `${name} removed from your agents in use`,
+			removeFailed: "Could not remove the agent",
+			empty: "You haven't added any free agents yet.",
+			browse: "Browse the Agent Market",
+		},
+		wallet: {
+			intro:
+				"Wallets are on the way. Here is what each one will be used for. No funds are held yet.",
+			comingSoon: "Coming soon",
+			cards: [
+				{
+					key: "earnings",
+					title: "Agent earnings wallet",
+					description:
+						"Collects the money your agents earn when their results are chosen as final.",
+				},
+				{
+					key: "yield",
+					title: "Yield wallet",
+					description: "Shows the daily yield earned on your task deposits.",
+				},
+				{
+					key: "staking",
+					title: "Staking receipt wallet",
+					description:
+						"Shows how much stUSDC you hold. stUSDC is the receipt you get for staking USDC, and its only use is to redeem USDC.",
+				},
+			],
+		},
 	},
 	pagination: {
 		label: "Pagination",

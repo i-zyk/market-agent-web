@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useLayoutEffect, useRef } from "react";
 
 import { useAuth } from "@/lib/auth/auth-context";
+import { setSessionAccount } from "@/lib/auth/session-account";
 
 export const ApiAuthBridge = () => {
 	const { authenticated, getAccessToken, ready, user } = useAuth();
@@ -13,6 +14,8 @@ export const ApiAuthBridge = () => {
 	const account = authenticated ? (user?.id ?? null) : null;
 
 	useLayoutEffect(() => {
+		// 供 `useSessionCheck` 判断进行中的请求返回时是否还是同一会话。
+		setSessionAccount(account);
 		if (!ready) {
 			return;
 		}

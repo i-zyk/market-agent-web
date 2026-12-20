@@ -14,10 +14,12 @@
 
 ## 方案概述
 
-- **校验 schema**：`lib/validation/task-schema.ts` 的 `createTaskFormSchema(categories, today)`：标题、描述长度复用 R06 的 `countChars`；预算用顶层正则 `/^(?:0|[1-9]\d{0,17})(?:\.\d{1,2})?$/` 并要求不全为 0（字符串比较，不转浮点）；`deadline` 可选，`YYYY-MM-DD` 字符串与 `today`（`lib/date.ts` 的 `getLocalToday()` 生成本地日期字符串）做字典序比较。`today` 作为参数传入，便于测试。
-- **表单**：`components/task/task-form.tsx`，复用 R06 的 `form-field.tsx` 与 `category-tag-field.tsx`（`maxTags=5`）；预算用 `input`（`inputMode="decimal"`）+ 「USDC」后缀（`input-group`）+ 说明文案；截止日期用 `<Input type="date" min={today}>`。
-- **匹配数量**：`components/task/matching-count.tsx`，接收 `categoryId`、`tagIds`；用 R04 的 `useDebouncedValue`（300ms）后调用 `useGetMatchingAgentCount({ categoryId, tagIds })`，`enabled` 条件为分类与至少 1 个 Tag；容器 `role="status"`（`aria-live="polite"`）；N=0 显示提示文案；加载中显示「Checking…」；请求失败显示简短错误（不弹 toast：查询设置 `meta: { skipGlobalErrorToast: true }`，见 R02-AC10）。防抖等待期间和请求期间都显示「Checking…」，响应到达后更新数量。
-- **页面**：`app/tasks/new/page.tsx` 套 `AuthGuard`；`components/task/create-task-page.tsx` 用 `useCreateTask()`，成功后 `invalidateQueries` 「我的任务」，`router.push('/tasks/[id]')`；字段错误映射复用 R06 的 `apply-field-errors.ts`。
+- **校验 schema**：`lib/validation/task-schema.ts` 的 `createTaskFormSchema(categories, getToday)`：标题、描述长度复用 R06 的 `countChars`；预算用顶层正则 `/^(?:0|[1-9]\d{0,17})(?:\.\d{1,2})?$/` 并要求不全为 0（字符串比较，不转浮点）；`deadline` 可选，`YYYY-MM-DD` 字符串与 `getToday()`（表单传 `lib/date.ts` 的 `getLocalToday`，生成本地日期字符串）做字典序比较。`getToday` 作为参数传入，便于测试；它在每次校验时调用，所以页面跨过零点后再提交也按新的「今天」判断。`toTaskInput` 把空的 `deadline` 去掉后作为请求体。
+  - 实现时的调整（2026-12-19）：原设计第二个参数是 `today` 字符串，但 schema 在渲染时创建，页面跨零点后不操作直接提交会沿用旧日期，与「提交时重新计算 today」矛盾，改为传取值函数。
+  - 与 R06 共用的规则（必填 + 长度、分类必选且存在、Tag 数量、Tag 属于所选分类）抽到 `lib/validation/common.ts`，`agent-schema.ts` 改为复用，行为不变。
+- **表单**：`components/task/task-form.tsx`，复用 R06 的 `form-field.tsx` 与 `category-tag-field.tsx`（`maxTags=5`）；预算用 `input-group`（`inputMode="decimal"`）+ 「USDC」后缀 + 说明文案；截止日期用 `<Input type="date" min={today}>`。与 R06 共用的输入框包装（`components/form/text-controls.tsx`）和错误工具（`lib/form-errors.ts`：取第一条错误、提交失败文案、按 ID 聚焦）从 `agent-form.tsx` 抽出。
+- **匹配数量**：`components/task/matching-count.tsx`，接收 `categoryId`、`tagIds`，放在 Tag 选择区正下方（调整 Tag 时就能看到数量变化）；把分类和排序后的 Tag 编成一个字符串，用 R04 的 `useDebouncedValue`（300ms）防抖（比较字符串而不是数组引用，其他字段输入引起的重渲染不会重置计时），再调用 `useGetMatchingAgentCount({ categoryId, tagIds })`，`enabled` 条件为分类与至少 1 个 Tag；容器 `role="status"` 始终挂载；N=0 显示提示文案（警示色，仍可发布）；请求失败显示简短错误（不弹 toast：查询设置 `meta: { skipGlobalErrorToast: true }`，见 R02-AC10；只重试 1 次）。防抖等待期间和请求期间都显示「Checking…」，响应到达后更新数量。
+- **页面**：`app/tasks/new/page.tsx` 套 `AuthGuard`；`components/task/create-task-page.tsx` 用 `useCreateTask()`，成功后把返回的任务写入详情缓存（跳转后直接显示）、`invalidateQueries` 「我的任务」、toast「Task posted」，`router.push('/tasks/[id]')`；请求期间换了账号时不写缓存、不跳转（复用 R06 的 `useSessionCheck`）；字段错误映射复用 R06 的 `apply-field-errors.ts`。
 
 ## 涉及模块 / 文件
 
@@ -27,7 +29,10 @@ apps/web/src/
 ├── components/task/task-form.tsx
 ├── components/task/matching-count.tsx
 ├── components/task/create-task-page.tsx
+├── components/form/text-controls.tsx      # 从 agent-form 抽出，R06/R07 共用
 ├── lib/validation/task-schema.ts
+├── lib/validation/common.ts               # 从 agent-schema 抽出，R06/R07 共用
+├── lib/form-errors.ts                     # 从 agent-form 抽出，R06/R07 共用
 ├── lib/date.ts
 └── messages/en.ts                         # taskForm 文案
 ```

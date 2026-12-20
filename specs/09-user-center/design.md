@@ -14,12 +14,15 @@
 
 ## 方案概述
 
-- **页面**：`app/me/page.tsx` 套 `AuthGuard`，客户端组件 `components/me/user-center.tsx` 用 shadcn `tabs`（基于 `@base-ui/react`，自带方向键导航与 ARIA）；当前标签读写 `?tab=`（`tasks` | `agents` | `in-use` | `wallet`，无效值回落 `tasks`），用 `router.replace` 更新；每个标签内容组件只在激活时挂载，避免一次请求所有列表。
+- **页面**：`app/me/page.tsx` 套 `AuthGuard`（内部再套 `Suspense`，因为用到 `useSearchParams`），客户端组件 `components/me/user-center.tsx` 用 shadcn `tabs`（基于 `@base-ui/react`，自带方向键导航与 ARIA；`TabsList` 设 `activateOnFocus`，方向键移动即切换）；当前标签读写 `?tab=`（`tasks` | `agents` | `in-use` | `wallet`，无效值回落 `tasks` 并把 URL 改为 `?tab=tasks`，没有 `?tab=` 时保持 `/me`）。实现时改为用原生 `history.replaceState` 更新（原写 `router.replace`；与 R04 市场筛选一致，Next.js 会同步到 `useSearchParams`，不触发路由导航、不新增历史记录）；每个标签内容组件只在激活时挂载（`TabsContent` 默认不保留未激活面板），避免一次请求所有列表。
 - **My Tasks**：`components/me/my-tasks-tab.tsx`，`useListMyTasks({ status, page, pageSize: 20 })`；状态筛选用 `select`（All + 五种状态，选项标签复用 R08 的 `TASK_STATUS_META`）；每行 `<Link>` 到 `/tasks/[id]`，显示标题、`TaskStatusBadge`、`<预算> USDC`、`formatDate(createdAt)`。筛选与页码为组件 state（技术参考未规定，暂按不同步 URL）。
 - **My Agents**：`components/me/my-agents-tab.tsx`，`useListMyAgents({ page, pageSize: 20 })`；每行显示名称（链接到详情）、分类、Listed/Unlisted 徽标、「Edit」链接、上下架按钮。`components/me/agent-status-toggle.tsx`：Unlist 用 `alert-dialog` 确认后 `useUpdateAgentStatus({ status: 'unlisted' })`；Relist 直接调用。成功后 `invalidateQueries` 我的 Agent、市场列表、该 Agent 详情。
 - **Agents in Use**：`components/me/used-agents-tab.tsx`，`useListUsedAgents({ page, pageSize: 20 })`，复用 `AgentCard` 并在卡片外附加「Remove」按钮（`useRemoveUsedAgent()`）；已下架项显示 Unlisted 徽标。移除成功后 `invalidateQueries` 在用列表与该 Agent 详情（`usedByMe` 恢复为 false）。
 - **Wallet**：`components/me/wallet-tab.tsx`，纯静态，三张 `card`，文案来自 messages，「Coming soon」徽标，不发请求。
 - 空状态统一用 `empty` 组件，入口按钮用 `requireAuth` 无关的普通 `Link`（此处已登录）。
+- **共用部分**（实现时补充）：`components/me/list-states.tsx`（骨架、错误 + Retry、空状态）；`components/me/use-list-page.ts`（`usePageClamp`：当前页变空且不是第 1 页时回到最后一页）。
+- **键盘与焦点**（实现时补充）：上下架按钮在两种状态间共用同一个元素，确认对话框用 `finalFocus` 把焦点还给它；上下架、移除请求进行中用 `aria-disabled` + 处理函数里拦截（不用原生 `disabled`，否则正在聚焦的按钮会失焦）；移除后列表项卸载，焦点移到一直挂载的列表容器上。
+- **链接样式的按钮**（实现时补充）：链接复用 `buttonVariants` 时用 `cn(buttonVariants(...))`，否则基础样式里的 `border-transparent` 会盖住 outline 变体的边框。
 
 ## 涉及模块 / 文件
 
@@ -33,8 +36,11 @@ apps/web/src/
 ├── components/me/used-agents-tab.tsx
 ├── components/me/wallet-tab.tsx
 ├── components/me/parse-user-center-tab.ts
+├── components/me/list-states.tsx
+├── components/me/use-list-page.ts
 └── messages/en.ts                        # userCenter 文案
 packages/ui/src/components/tabs.tsx       # shadcn CLI 添加
+biome.json                                # tabs.tsx 加入 shadcn 生成文件的关闭格式化 override（同 dialog.tsx）
 ```
 
 ## 数据模型

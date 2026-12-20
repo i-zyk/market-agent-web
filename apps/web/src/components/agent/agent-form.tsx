@@ -8,14 +8,12 @@ import {
 	AlertTitle,
 } from "@market-agent-web/ui/components/alert";
 import { Button } from "@market-agent-web/ui/components/button";
-import { Input } from "@market-agent-web/ui/components/input";
 import { Label } from "@market-agent-web/ui/components/label";
 import { Switch } from "@market-agent-web/ui/components/switch";
-import { Textarea } from "@market-agent-web/ui/components/textarea";
 import type { AnyFieldMeta } from "@tanstack/react-form";
 import { revalidateLogic, useForm, useStore } from "@tanstack/react-form";
 import { Info, Loader2 } from "lucide-react";
-import type { ChangeEvent, ComponentProps, FormEvent } from "react";
+import type { FormEvent } from "react";
 import { useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 import type { CategoryTagUpdate } from "@/components/form/category-tag-field";
@@ -30,7 +28,18 @@ import {
 	FieldError,
 	FormField,
 } from "@/components/form/form-field";
-import { applyFieldErrors, clearServerError } from "@/lib/apply-field-errors";
+import { TextArea, TextInput } from "@/components/form/text-controls";
+import {
+	applyFieldErrors,
+	clearServerError,
+	isSameFieldValue,
+	keepUnchangedFieldErrors,
+} from "@/lib/apply-field-errors";
+import {
+	firstErrorMessage,
+	focusControl,
+	submitErrorMessage,
+} from "@/lib/form-errors";
 import { countChars } from "@/lib/text";
 import type {
 	AgentFormField,
@@ -47,7 +56,6 @@ import {
 import { messages } from "@/messages/en";
 
 const t = messages.agentForm;
-const UNAUTHORIZED_STATUS = 401;
 const NO_CATEGORIES: readonly Category[] = [];
 
 export type AgentFormMode = "create" | "edit";
@@ -70,40 +78,6 @@ export interface AgentFormProps {
 	tagNotice?: string;
 }
 
-/** 取第一条可显示的错误：schema 校验给出 issue 对象，后端字段错误是字符串。 */
-const firstErrorMessage = (errors: readonly unknown[]): string | undefined => {
-	for (const error of errors) {
-		if (typeof error === "string" && error !== "") {
-			return error;
-		}
-		if (Array.isArray(error)) {
-			const nested = firstErrorMessage(error);
-			if (nested) {
-				return nested;
-			}
-		}
-		if (
-			typeof error === "object" &&
-			error !== null &&
-			"message" in error &&
-			typeof error.message === "string"
-		) {
-			return error.message;
-		}
-	}
-	return undefined;
-};
-
-const submitErrorMessage = (error: unknown): string => {
-	if (isApiError(error) && error.status === UNAUTHORIZED_STATUS) {
-		return t.sessionExpired;
-	}
-	if (error instanceof Error && error.message !== "") {
-		return error.message;
-	}
-	return t.saveFailed;
-};
-
 /** 各字段控件的元素 ID，用于提交失败后聚焦第一个出错字段。 */
 const controlIds = (id: string): Record<AgentFormField, string> => ({
 	name: `${id}-name`,
@@ -115,38 +89,6 @@ const controlIds = (id: string): Record<AgentFormField, string> => ({
 	payoutAddress: `${id}-payout-address`,
 	isFree: `${id}-is-free`,
 });
-
-/** 聚焦元素；Tag 区是 fieldset，聚焦其中第一个可用的选项。 */
-const focusControl = (elementId: string): void => {
-	const element = document.querySelector(`[id="${elementId}"]`);
-	if (element instanceof HTMLFieldSetElement) {
-		element.querySelector<HTMLElement>("button:not(:disabled)")?.focus();
-		return;
-	}
-	if (element instanceof HTMLElement) {
-		element.focus();
-	}
-};
-
-type TextInputProps = Omit<ComponentProps<typeof Input>, "onChange"> & {
-	onValueChange: (value: string) => void;
-};
-
-const TextInput = ({ onValueChange, ...props }: TextInputProps) => {
-	const change = (event: ChangeEvent<HTMLInputElement>) =>
-		onValueChange(event.currentTarget.value);
-	return <Input {...props} onChange={change} />;
-};
-
-type TextAreaProps = Omit<ComponentProps<typeof Textarea>, "onChange"> & {
-	onValueChange: (value: string) => void;
-};
-
-const TextArea = ({ onValueChange, ...props }: TextAreaProps) => {
-	const change = (event: ChangeEvent<HTMLTextAreaElement>) =>
-		onValueChange(event.currentTarget.value);
-	return <Textarea {...props} onChange={change} />;
-};
 
 const TagHint = () => (
 	<Alert role="note">
@@ -185,10 +127,23 @@ export const AgentForm = ({
 		}
 	};
 
-	const showSubmitError = (error: unknown) => {
-		const fieldErrors = isApiError(error) ? (error.fieldErrors ?? []) : [];
+	const showSubmitError = (
+		error: unknown,
+		submittedValues: AgentFormValues
+	) => {
+		const fieldErrors = keepUnchangedFieldErrors(
+			isApiError(error) ? (error.fieldErrors ?? []) : [],
+			isAgentFormField,
+			(name) =>
+				isSameFieldValue(form.getFieldValue(name), submittedValues[name])
+		);
 		if (fieldErrors.length === 0) {
-			toast.error(submitErrorMessage(error));
+			toast.error(
+				submitErrorMessage(error, {
+					fallback: t.saveFailed,
+					sessionExpired: t.sessionExpired,
+				})
+			);
 			return;
 		}
 		const { applied, unmatched } = applyFieldErrors(
@@ -215,6 +170,8 @@ export const AgentForm = ({
 			onChange: ({ fieldApi }) => clearServerError(fieldApi),
 		},
 		onSubmit: async ({ value }) => {
+			// 请求期间表单仍可编辑，留一份提交时的值，用来判断后端错误是否还适用。
+			const submittedValues = structuredClone(value);
 			const parsed = schema.safeParse(value);
 			if (!parsed.success) {
 				return;
@@ -222,7 +179,7 @@ export const AgentForm = ({
 			try {
 				setSaved(await onSubmit(parsed.data));
 			} catch (error) {
-				showSubmitError(error);
+				showSubmitError(error, submittedValues);
 			}
 		},
 		onSubmitInvalid: focusFirstError,

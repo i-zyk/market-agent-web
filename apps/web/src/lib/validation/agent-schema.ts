@@ -1,7 +1,12 @@
 import type { AgentInput, Category } from "@market-agent-web/api-client";
 import { z } from "zod";
 
-import { countChars } from "@/lib/text";
+import {
+	categoryIdField,
+	refineTagsInCategory,
+	tagIdsField,
+	textBetween,
+} from "@/lib/validation/common";
 import { messages } from "@/messages/en";
 
 /**
@@ -42,25 +47,6 @@ export const isAgentFormField = (field: string): field is AgentFormField =>
 
 const { errors } = messages.agentForm;
 
-/** 去掉首尾空白后按码点计数的长度规则；为空时提示必填，否则提示长度范围。 */
-const textBetween = (label: string, min: number, max: number) =>
-	z
-		.string()
-		.trim()
-		.superRefine((value, ctx) => {
-			const length = countChars(value);
-			if (length === 0) {
-				ctx.addIssue({ code: "custom", message: errors.required(label) });
-				return;
-			}
-			if (length < min || length > max) {
-				ctx.addIssue({
-					code: "custom",
-					message: errors.length(label, min, max),
-				});
-			}
-		});
-
 const isHttpsUrl = (value: string): boolean =>
 	HTTPS_PREFIX.test(value) && URL.canParse(value);
 
@@ -74,19 +60,8 @@ export const createAgentFormSchema = (categories: readonly Category[]) =>
 	z
 		.object({
 			name: textBetween(labels.name, AGENT_NAME_MIN, AGENT_NAME_MAX),
-			categoryId: z.string().superRefine((id, ctx) => {
-				if (id === "") {
-					ctx.addIssue({ code: "custom", message: errors.categoryRequired });
-					return;
-				}
-				if (!categories.some((category) => category.id === id)) {
-					ctx.addIssue({ code: "custom", message: errors.categoryUnknown });
-				}
-			}),
-			tagIds: z
-				.array(z.string())
-				.min(AGENT_TAGS_MIN, errors.tagsRange(AGENT_TAGS_MIN, AGENT_TAGS_MAX))
-				.max(AGENT_TAGS_MAX, errors.tagsRange(AGENT_TAGS_MIN, AGENT_TAGS_MAX)),
+			categoryId: categoryIdField(categories),
+			tagIds: tagIdsField(AGENT_TAGS_MIN, AGENT_TAGS_MAX),
 			description: textBetween(
 				labels.description,
 				AGENT_DESCRIPTION_MIN,
@@ -101,19 +76,6 @@ export const createAgentFormSchema = (categories: readonly Category[]) =>
 			payoutAddress: z.string().trim().regex(EVM_ADDRESS, errors.payoutAddress),
 			isFree: z.boolean(),
 		})
-		.superRefine(({ categoryId, tagIds }, ctx) => {
-			const category = categories.find(({ id }) => id === categoryId);
-			if (!category) {
-				return;
-			}
-			const allowed = new Set(category.tags.map(({ id }) => id));
-			if (tagIds.some((tagId) => !allowed.has(tagId))) {
-				ctx.addIssue({
-					code: "custom",
-					message: errors.tagsOutsideCategory,
-					path: ["tagIds"],
-				});
-			}
-		});
+		.superRefine(refineTagsInCategory(categories));
 
 export type AgentFormSchema = ReturnType<typeof createAgentFormSchema>;

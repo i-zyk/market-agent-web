@@ -15,14 +15,14 @@
 
 ## 验收标准
 
-- [ ] R09-AC1：当已登录用户打开 `/me` 时，用标签页组织四个部分：My Tasks、My Agents、Agents in Use、Wallet；当前标签同步到 URL（`?tab=`），刷新或分享后保持；标签页可用方向键在标签之间切换（符合 WAI-ARIA Tabs 模式）。
-- [ ] R09-AC2：当查看 My Tasks 时，列出我发布的任务（标题、状态、预算、发布时间），可以按状态筛选（All + 五种状态），点击进入任务详情；超过一页时分页；没有任务时显示空状态并提供「Post a Task」入口。
-- [ ] R09-AC3：当查看 My Agents 时，列出我上传的 Agent（包括已下架的），每项显示上架状态（Listed / Unlisted），并提供「Edit」（进入编辑页）和「Unlist」/「Relist」操作；没有 Agent 时显示空状态并提供上传入口。
-- [ ] R09-AC4：当点击「Unlist」时，先弹出确认（说明下架后从市场消失、已匹配的任务不受影响）；确认后状态变为 Unlisted，该 Agent 不再出现在 Agent 市场；点击「Relist」后直接恢复为 Listed 并重新出现在市场。
-- [ ] R09-AC5：当查看 Agents in Use 时，列出通过 USE FREE 添加的 Agent（卡片，可进入详情），每项有「Remove」按钮；移除后从列表消失并 toast 提示，对应 Agent 详情页的按钮恢复为「USE FREE」；没有时显示空状态并提供去市场的入口。
-- [ ] R09-AC6：当查看 Wallet 时，显示三个占位卡片：Agent 收入钱包（我的 Agent 赚到的钱）、生息钱包（任务押金每天的收益）、质押凭证钱包（持有的 stUSDC 数量；stUSDC 是质押 USDC 换来的凭证，唯一用途是赎回 USDC），每个都标注「Coming soon」，不请求任何接口、不显示真实数据。
-- [ ] R09-AC7：当任一列表加载中时显示骨架；加载失败时显示错误和「Retry」；上下架或移除失败时 toast 错误信息且列表状态不变。
-- [ ] R09-AC8：当未登录用户访问 `/me` 时，按 R03 的方式先登录；当在 375px～1440px 宽度下查看时布局正常，所有操作可用键盘完成。
+- [✅] R09-AC1：当已登录用户打开 `/me` 时，用标签页组织四个部分：My Tasks、My Agents、Agents in Use、Wallet；当前标签同步到 URL（`?tab=`），刷新或分享后保持；标签页可用方向键在标签之间切换（符合 WAI-ARIA Tabs 模式）。
+- [✅] R09-AC2：当查看 My Tasks 时，列出我发布的任务（标题、状态、预算、发布时间），可以按状态筛选（All + 五种状态），点击进入任务详情；超过一页时分页；没有任务时显示空状态并提供「Post a Task」入口。
+- [✅] R09-AC3：当查看 My Agents 时，列出我上传的 Agent（包括已下架的），每项显示上架状态（Listed / Unlisted），并提供「Edit」（进入编辑页）和「Unlist」/「Relist」操作；没有 Agent 时显示空状态并提供上传入口。
+- [✅] R09-AC4：当点击「Unlist」时，先弹出确认（说明下架后从市场消失、已匹配的任务不受影响）；确认后状态变为 Unlisted，该 Agent 不再出现在 Agent 市场；点击「Relist」后直接恢复为 Listed 并重新出现在市场。
+- [✅] R09-AC5：当查看 Agents in Use 时，列出通过 USE FREE 添加的 Agent（卡片，可进入详情），每项有「Remove」按钮；移除后从列表消失并 toast 提示，对应 Agent 详情页的按钮恢复为「USE FREE」；没有时显示空状态并提供去市场的入口。
+- [✅] R09-AC6：当查看 Wallet 时，显示三个占位卡片：Agent 收入钱包（我的 Agent 赚到的钱）、生息钱包（任务押金每天的收益）、质押凭证钱包（持有的 stUSDC 数量；stUSDC 是质押 USDC 换来的凭证，唯一用途是赎回 USDC），每个都标注「Coming soon」，不请求任何接口、不显示真实数据。
+- [✅] R09-AC7：当任一列表加载中时显示骨架；加载失败时显示错误和「Retry」；上下架或移除失败时 toast 错误信息且列表状态不变。
+- [✅] R09-AC8：当未登录用户访问 `/me` 时，按 R03 的方式先登录；当在 375px～1440px 宽度下查看时布局正常，所有操作可用键盘完成。
 
 ## 不在范围内
 

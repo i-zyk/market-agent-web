@@ -116,7 +116,8 @@
         "packages/ui/src/components/alert-dialog.tsx",
         "packages/ui/src/components/avatar.tsx",
         "packages/ui/src/components/dialog.tsx",
-        "packages/ui/src/components/sheet.tsx"
+        "packages/ui/src/components/sheet.tsx",
+        "packages/ui/src/components/tabs.tsx"
       ],
       "formatter": { "enabled": false },
       "assist": {
