@@ -1,0 +1,27 @@
+diff --git a/dist/esm/src/W3mFrameSchema.js b/dist/esm/src/W3mFrameSchema.js
+index fd31ff1f1cb8294ef338c4e48118ac61adbe70f6..2c1e09f06ff1a9c2e0f956d793865e087d58f76b 100644
+--- a/dist/esm/src/W3mFrameSchema.js
++++ b/dist/esm/src/W3mFrameSchema.js
+@@ -364,11 +364,11 @@ export const WalletGrantPermissionsRequest = z.object({
+ });
+ export const WalletRevokePermissionsRequest = z.object({
+     method: z.literal('wallet_revokePermissions'),
+-    params: z.any()
++    params: z.any().optional()
+ });
+ export const WalletGetAssetsRequest = z.object({
+     method: z.literal('wallet_getAssets'),
+-    params: z.any()
++    params: z.any().optional()
+ });
+ export const FrameSession = z.object({
+     token: z.string()
+@@ -548,7 +548,7 @@ export const W3mFrameSchema = {
+         payload: FrameGetChainIdResponse
+     }))
+         .or(EventSchema.extend({ type: zType('FRAME_RPC_REQUEST_ERROR'), payload: zError }))
+-        .or(EventSchema.extend({ type: zType('FRAME_RPC_REQUEST_SUCCESS'), payload: RpcResponse }))
++        .or(EventSchema.extend({ type: zType('FRAME_RPC_REQUEST_SUCCESS'), payload: RpcResponse.optional() }))
+         .or(EventSchema.extend({ type: zType('FRAME_SESSION_UPDATE'), payload: FrameSession }))
+         .or(EventSchema.extend({ type: zType('FRAME_UPDATE_EMAIL_ERROR'), payload: zError }))
+         .or(EventSchema.extend({

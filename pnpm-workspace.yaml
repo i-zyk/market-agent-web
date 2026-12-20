@@ -8,6 +8,10 @@ allowBuilds:
   sharp: true
 overrides:
   "@next/env": npm:@varlock/nextjs-integration@2.0.1
+  # The Reown patch preserves omitted wallet fields when using Zod 4.
+  "@reown/appkit-wallet@1.8.19>zod": 4.6.7
+  "@reown/appkit@1.8.19>semver": 7.8.6
+  "ws@8.21.0": 8.23.2
 catalog:
   zod: ^4.6.7
   typescript: ^6.0.3
@@ -33,3 +37,5 @@ catalog:
   "@testing-library/dom": ^10.4.2
   "@testing-library/user-event": ^14.6.15
   "@playwright/test": ^1.66.1
+patchedDependencies:
+  "@reown/appkit-wallet@1.8.19": patches/@reown__appkit-wallet@1.8.19.patch
