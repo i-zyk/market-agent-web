@@ -102,10 +102,11 @@ mock 模式：NEXT_PUBLIC_API_MOCK=true 时，MSW 在浏览器里拦截请求，
 | 命令 | 作用 |
 |---|---|
 | `pnpm install` | 安装依赖；postinstall 会自动跑 varlock codegen |
-| `pnpm dev:web` | 只启动前端（3001），日常开发用这个 |
+| `NEXT_PUBLIC_API_MOCK=true pnpm dev:web` | 启动 Mock 前端（3001），适用于无 Go 服务的本地开发 |
 | `pnpm dev` | 启动全部应用：web（3001）和 fumadocs（4000） |
 | `pnpm build` / `pnpm check-types` | 构建 / 类型检查 |
 | `pnpm check` / `pnpm fix` | Ultracite 检查 / 自动修复 |
+| `pnpm test` / `pnpm test:e2e` | 单元和组件测试 / Mock 生产构建的 Chromium 测试 |
 
 ## AI 代码审查
 
@@ -302,7 +303,9 @@ Biome 会自动修复大多数格式和常见代码问题。提交前运行 `pnp
 - [2026-12-19][R07] 上传 Agent（R06）和发布任务（R07）的表单共用：`lib/validation/common.ts`（必填与长度、分类、Tag 数量、Tag 属于所选分类）、`lib/form-errors.ts`（取第一条错误、提交失败文案、按 ID 聚焦）、`components/form/text-controls.tsx`（直接回传字符串的 TextInput / TextArea / InputGroup 版输入框）。后续表单（如 R09）直接复用，不要再从 agent-form 复制。
 - [2026-12-19][R07] 并行 worktree 同时跑 `playwright test` 会争用固定的 3100 端口（`reuseExistingServer: false`，端口被占用就直接失败）。子 agent 用一个临时配置文件导入 `playwright.config.ts`，覆盖 `use.baseURL` 和 `webServer.command`/`url` 的端口，跑完删除该配置文件。
 - [2026-12-19][R09] 原生锚点直接用 `className={buttonVariants({ variant: "outline" })}` 时，cva 不会合并冲突类，基础样式里的 `border-transparent` 会盖住 outline 的 `border-border`，链接按钮看不到边框（Button 组件内部包了 `cn`，所以没问题）；链接样式的按钮要写 `cn(buttonVariants(...))`。现有的 forbidden-state、not-found-state、agent-market、agent-detail-view 还没有这样改。
-- [2026-12-19][R09] 新建的 worktree 里 `pnpm check-types` 会报 `Cannot find name 'PageProps'`：`PageProps` 由 Next.js 生成到 `.next/types`；先在 apps/web 跑 `pnpm exec next typegen`（或 build/dev 一次）再做类型检查。
+- [2026-12-19][R09] `PageProps` 由 Next.js 写入 `.next/types`。Web 的 `check-types` 已包含 `next typegen`，新 worktree 安装依赖后可以直接运行类型检查。
+- [2026-12-19][R05] 登录后续接操作时，等 `ApiAuthBridge` 发布账号再提交。请求完成时检查根桥接器记录的账号，避免页面卸载后的响应写入其他会话的缓存。
+- [2026-12-19][R08] 仅在后端确认资源归属后才请求的查询，设置 `requiresFreshOwnership`，会话切换时从缓存移除，等待新会话确认归属后再发请求。
 - [2026-12-19][R09] 同一个按钮在两种状态间切换（如 Unlist ↔ Relist）时，复用同一个 `<Button>` 元素，用受控 `AlertDialog` + `AlertDialogContent finalFocus={buttonRef}` 代替 `AlertDialogTrigger`；请求进行中用 `aria-disabled` 并在处理函数里拦截，不用原生 `disabled`，否则正在聚焦的按钮会失焦、键盘用户被甩回页面开头。
 - [2026-12-19][R09] 组件测试里要让 `useSearchParams` 跟随 `history.replaceState` 重新渲染：在 `vi.mock("next/navigation")` 的工厂里包装 `window.history.replaceState` 通知订阅者，`useSearchParams` 用 `useSyncExternalStore` 读 `window.location.search`（见 `test/user-center.test.tsx`）。
 - [2026-12-19][R09] 组件测试用 `MockAuthProvider` + `ApiAuthBridge` 时，Provider 就绪后 `ApiAuthBridge` 会 `resetQueries` 重新请求一次；测「加载失败 + Retry」要让失败持续到点击 Retry 之前（如 `vi.fn(() => true)` 控制，点击前 `mockReturnValue(false)`），只失败一次的写法会被这次重新请求吞掉。

@@ -11,7 +11,7 @@ Web3 Agent 任务派发平台的**前端仓库**：用户发布任务，平台�
 
 两个仓库之间只通过 OpenAPI 接口约定连接，本仓库不包含任何后端代码，也不需要数据库。
 
-> **当前状态**：下图是目标架构。目前 `apps/web` 只有一个占位首页，还没有接入接口客户端、MSW 和 Privy，本地开发不需要启动后端。接口客户端与 MSW mock 计划在 R02（[specs/02-api-client-and-mock](specs/02-api-client-and-mock/requirements.md)）接入，Privy 登录计划在 R03（[specs/03-auth-and-app-shell](specs/03-auth-and-app-shell/requirements.md)）接入。
+前端已交付 Agent 市场、详情与上传编辑、任务发布与详情、个人中心。使用 Mock 模式可以在本地走通这些页面。真实模式已验证 Privy 邮箱和钱包登录，真实业务接口及派单匹配依赖 `market-server`。 [需求和验收进度](specs/README.md)
 
 ```text
 浏览器 ──► apps/web (Next.js :3001)
@@ -29,8 +29,8 @@ mock 模式：NEXT_PUBLIC_API_MOCK=true 时，MSW 在浏览器里拦截请求，
 - **Next.js 16 + React 19**：前端（App Router、Turbopack、React Compiler）
 - **TanStack Query / TanStack Form + Zod**：数据请求与表单
 - **Tailwind CSS 4 + shadcn/ui**：共享组件放在 `packages/ui`
-- **Privy**：钱包和邮箱登录（计划在 R03 接入）
-- **OpenAPI + orval + MSW**：生成接口客户端与 mock（计划在 R02 接入）
+- **Privy**：钱包和邮箱登录
+- **OpenAPI + orval + MSW**：生成接口客户端并在本地模拟业务接口
 - **varlock**：环境变量校验，生成类型化的 `env.ts`
 - **Fumadocs**：文档站
 - **Biome + Ultracite**：代码检查与格式化
@@ -43,31 +43,31 @@ mock 模式：NEXT_PUBLIC_API_MOCK=true 时，MSW 在浏览器里拦截请求，
 pnpm install
 ```
 
-只启动前端（日常开发用这个）：
+只启动前端并使用 Mock 数据（日常开发用这个）：
 
 ```bash
-pnpm dev:web
+NEXT_PUBLIC_API_MOCK=true pnpm dev:web
 ```
 
-浏览器打开 [http://localhost:3001](http://localhost:3001)。目前前端只渲染占位首页，不请求任何接口，不需要启动后端。R02 接入接口客户端后，前端会请求 `NEXT_PUBLIC_API_URL` 指向的 Go 后端；没有后端时可以把 `NEXT_PUBLIC_API_MOCK` 设为 `true`，改用 MSW mock。
+打开 Agent 市场后，从 **Log in** 进入登录弹窗，选择 **Continue as test user**。Mock 数据保存在当前浏览器，建议用同一个标签页进行写操作，以免多个标签页的写入相互覆盖。 [打开本地 Agent 市场](http://localhost:3001/agents)
 
 启动全部应用（web 在 3001，文档站 fumadocs 在 4000）：
 
 ```bash
-pnpm dev
+NEXT_PUBLIC_API_MOCK=true pnpm dev
 ```
 
 ## 环境变量
 
 `apps/web/.env.schema` 声明并校验前端用到的变量，varlock 据此生成 `apps/web/src/env.ts`（生成文件，不要手改）。本地值写在 `apps/web/.env`（已被 git 忽略，不要提交）。
 
-下表三个变量目前只在 `.env.schema` 中声明，应用代码还没有使用，分别在 R02（接口地址、mock）和 R03（Privy）接入后生效。
-
 | 变量 | 作用 |
 |---|---|
 | `NEXT_PUBLIC_API_URL` | Go 后端地址，本地为 `http://localhost:8080` |
 | `NEXT_PUBLIC_API_MOCK` | `true` 时用 MSW mock，不请求后端，默认 `false` |
 | `NEXT_PUBLIC_PRIVY_APP_ID` | Privy 应用 ID（公开值，不是密钥），mock 模式下可以不填 |
+
+联调真实服务时，将 `NEXT_PUBLIC_API_MOCK` 设为 `false`，填写 `NEXT_PUBLIC_PRIVY_APP_ID`，将 `NEXT_PUBLIC_API_URL` 指向正在运行的 Go 服务，然后运行 `pnpm dev:web`。业务 API 的 Privy 令牌校验由 Go 服务负责。
 
 修改 `.env.schema` 后运行 `pnpm env:generate` 重新生成 `env.ts`。代码里使用生成的 `ENV`，不要直接读 `process.env`（`NEXT_PUBLIC_*` 除外）。详见 [Varlock 的 monorepo 指南](https://varlock.dev/guides/monorepos/)。
 
@@ -79,13 +79,12 @@ market-agent-web/
 │   ├── web/          # 前端：Next.js，端口 3001
 │   └── fumadocs/     # 文档站：Fumadocs + Next.js，端口 4000
 ├── packages/
+│   ├── api-client/   # OpenAPI 契约、生成客户端和 Mock 数据
 │   ├── ui/           # 共享 shadcn/ui 组件与全局样式
 │   └── config/       # 共享 tsconfig
 ├── docs/             # 需求文档
 └── specs/            # 按需求拆分的规格（requirements / design / tasks）
 ```
-
-接口客户端 `packages/api-client`（含 `openapi.yaml` 副本和 orval 生成的代码）会在后续需求中加入，目标结构见 [AGENTS.md](AGENTS.md)「目录结构（目标）」。
 
 ## 共享 UI 组件
 
@@ -119,4 +118,7 @@ import { Button } from "@market-agent-web/ui/components/button";
 | `pnpm build` | 构建全部应用 |
 | `pnpm check-types` | 类型检查 |
 | `pnpm check` / `pnpm fix` | Ultracite（Biome）检查 / 自动修复 |
+| `pnpm test` | 运行单元和组件测试 |
+| `pnpm test:e2e` | 使用 Mock 生产构建运行 Chromium 端到端测试 |
 | `pnpm env:generate` | 修改 `.env.schema` 后重新生成 `apps/web/src/env.ts` |
+| `pnpm api:generate` | 根据 `packages/api-client/openapi.yaml` 重新生成接口客户端 |

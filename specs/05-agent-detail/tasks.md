@@ -36,3 +36,4 @@
   - 测试：根目录 pnpm exec turbo run test check-types --filter=web --force（Web vitest 17 个文件 70 项、类型检查通过）、pnpm exec ultracite check apps/web（79 个文件无问题）、git diff --check、apps/web 下 pnpm test:e2e（Mock 生产构建 Chromium 15 项），并用 next start（mock）确认 /agents/not-a-uuid 标题为 Not found · Agent Market、合法 UUID 标题为 Agent Details · Agent Market，通过（第 1 轮）
 - CR（2026-12-19）：Codex 提出 4 条，采纳 4 条；不采纳：无。修复：PUT 进行中登出或换号时不再写入详情缓存、不再 toast（use-free-button.tsx 记录发出请求时的账号）；登录状态 ready 前详情保持骨架、不发请求（agent-detail-view.tsx）；路由层校验 agentId 为 UUID，非法时 notFound()（新增 lib/uuid.ts）；formatDate 单元测试改用本地时间构造输入，与时区无关。新增 vitest 用例：登出后才返回的 PUT 不显示 Added 和成功 toast、ready 前只显示骨架且不请求、isUuid 校验
 - CR（2026-12-19，任务 6 提交点）：Codex 提出 0 条，采纳 0 条；不采纳：无（Codex 未发现问题，确认 generateMetadata 对非法 ID 只改为 Not found 标题、不影响合法 ID）
+- W8（2026-12-19）：修复 USE FREE 在离开详情页并登出后仍可能写缓存和显示成功消息的问题。新增回归用例，并通过未登录点击、登录后自动添加、请求期间登出和重复点击的既有测试。
