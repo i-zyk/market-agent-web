@@ -7,7 +7,14 @@ import { messages } from "@/messages/en";
 
 const MAX_VISIBLE_TAGS = 4;
 
-export const AgentCard = ({ agent }: { agent: AgentSummary }) => {
+interface AgentCardProps {
+	agent: AgentSummary;
+	/** 卡片标题的层级：市场页直接在 h1 下用 h2，放在带 h2 标题的区域里（如任务详情）时用 h3。 */
+	headingLevel?: "h2" | "h3";
+}
+
+export const AgentCard = ({ agent, headingLevel = "h2" }: AgentCardProps) => {
+	const Heading = headingLevel;
 	const visibleTags = agent.tags.slice(0, MAX_VISIBLE_TAGS);
 	const hiddenTagCount = agent.tags.length - visibleTags.length;
 
@@ -18,7 +25,7 @@ export const AgentCard = ({ agent }: { agent: AgentSummary }) => {
 					<p className="text-muted-foreground text-xs break-words">
 						{agent.category.name}
 					</p>
-					<h2 className="text-base/6 font-semibold break-words">
+					<Heading className="text-base/6 font-semibold break-words">
 						<Link
 							className="focus-visible:after:outline-ring after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2"
 							href={`/agents/${agent.id}`}
@@ -26,7 +33,7 @@ export const AgentCard = ({ agent }: { agent: AgentSummary }) => {
 						>
 							{agent.name}
 						</Link>
-					</h2>
+					</Heading>
 				</div>
 				{agent.isFree ? (
 					<Badge variant="secondary">{messages.market.free}</Badge>

@@ -9,7 +9,7 @@ import {
 	listUsedAgents,
 } from "../generated";
 import { createMockAccessToken, MOCK_USER } from "./auth";
-import { sortMatchedAgents } from "./matching";
+import { countMatchingAgents, sortMatchedAgents } from "./matching";
 import { server } from "./node";
 import type { MockAgentRecord, MockDatabase } from "./seed";
 import { createSeedDatabase } from "./seed";
@@ -23,6 +23,7 @@ const MOCK_USER_HEADERS = {
 const UNKNOWN_ID = "00000000-0000-4000-8000-000000000000";
 const MAX_PAGE_SIZE = 100;
 const SMALL_PAGE_SIZE = 5;
+const MATCHING_TAG_LIMIT = 5;
 
 /** 测试只读取种子，不修改；种子是确定的，和 mock store 里的初始数据相同。 */
 const seed: MockDatabase = createSeedDatabase();
@@ -325,4 +326,111 @@ it("returns 204 from PUT /me/used-agents/{agentId} for a free listed agent, also
 	expect(usedAgents.items.filter((item) => item.id === agent.id)).toHaveLength(
 		1
 	);
+});
+
+const postTask = (body: unknown) =>
+	fetch(`${API_PREFIX}/tasks`, {
+		method: "POST",
+		headers: { ...MOCK_USER_HEADERS, "Content-Type": "application/json" },
+		body: JSON.stringify(body),
+	});
+
+const DEMO_TASK_INPUT = {
+	title: "Demo task with matches",
+	description: "A demo task used to check generated results in the mock API.",
+	budget: "10",
+	deadline: null,
+} as const;
+
+it("generates a text and a link result for the top two matched agents of a new task", async () => {
+	const { tagIds } = findTagPair();
+	const categoryId = requireValue(
+		listedAgents.find((agent) => agent.tagIds.includes(tagIds[0]))?.categoryId,
+		"category of the tag pair"
+	);
+	const created = await postTask({ ...DEMO_TASK_INPUT, categoryId, tagIds });
+	const task = await created.json();
+	expect(created.status).toBe(201);
+	expect(task.status).toBe("in_progress");
+
+	const matched = await listTaskMatchedAgents(task.id, {
+		pageSize: MAX_PAGE_SIZE,
+	});
+	const response = await fetch(`${API_PREFIX}/tasks/${task.id}/results`, {
+		headers: MOCK_USER_HEADERS,
+	});
+	const results = await response.json();
+
+	expect(response.status).toBe(200);
+	// 按提交时间从新到旧：第 2 名的链接结果在前，第 1 名的文字结果在后。
+	expect(
+		results.items.map((item: { agent: { id: string } }) => item.agent.id)
+	).toEqual(
+		matched.items
+			.slice(0, 2)
+			.map((agent) => agent.id)
+			.reverse()
+	);
+	expect(
+		results.items.map((item: { contentType: string }) => item.contentType)
+	).toEqual(["link", "text"]);
+	for (const item of results.items) {
+		expect(Date.parse(item.submittedAt)).toBeGreaterThan(
+			Date.parse(task.createdAt)
+		);
+		expect(item.isFinal).toBe(false);
+	}
+});
+
+it("creates no demo results when a new task has no matches", async () => {
+	const criteria = requireValue(
+		seed.categories
+			.map((category) => ({
+				categoryId: category.id,
+				tagIds: category.tags.slice(0, MATCHING_TAG_LIMIT).map((tag) => tag.id),
+			}))
+			.find((candidate) => countMatchingAgents(seed.agents, candidate) === 0),
+		"tag combination without matches"
+	);
+	const created = await postTask({ ...DEMO_TASK_INPUT, ...criteria });
+	const task = await created.json();
+	const response = await fetch(`${API_PREFIX}/tasks/${task.id}/results`, {
+		headers: MOCK_USER_HEADERS,
+	});
+	const results = await response.json();
+
+	expect(task.status).toBe("pending_match");
+	expect(results.total).toBe(0);
+});
+
+it("selects a final result once and returns 409 afterwards", async () => {
+	const task = requireValue(
+		seed.tasks.find(
+			(candidate) =>
+				candidate.ownerId === MOCK_USER.id && candidate.status === "in_progress"
+		),
+		"in-progress task of the mock user"
+	);
+	const [first, second] = seed.results.filter(
+		(result) => result.taskId === task.id
+	);
+	if (!(first && second)) {
+		throw new Error("Seed task has fewer than two results.");
+	}
+	const select = (resultId: string) =>
+		fetch(`${API_PREFIX}/tasks/${task.id}/results/${resultId}/select-final`, {
+			method: "POST",
+			headers: MOCK_USER_HEADERS,
+		});
+
+	const selected = await select(first.id);
+	const updated = await selected.json();
+	const again = await select(second.id);
+
+	expect(selected.status).toBe(200);
+	expect(updated).toMatchObject({
+		status: "completed",
+		finalResultId: first.id,
+	});
+	expect(again.status).toBe(409);
 });

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { formatDate, shortenAddress } from "@/lib/format";
+import { formatCalendarDate, formatDate, shortenAddress } from "@/lib/format";
 
 it("keeps the first six and last four characters of a wallet address", () => {
 	expect(shortenAddress("0x12ab34567890abcdef1234567890abcdef1289cd")).toBe(
@@ -22,4 +22,14 @@ it("formats an ISO 8601 timestamp as a medium English date", () => {
 
 it("returns unparseable input unchanged", () => {
 	expect(formatDate("not-a-date")).toBe("not-a-date");
+});
+
+it("formats a calendar date as the same day in every time zone", () => {
+	expect(formatCalendarDate("2027-01-15")).toBe("Jan 15, 2027");
+	expect(formatCalendarDate("2026-12-31")).toBe("Dec 31, 2026");
+});
+
+it("returns malformed calendar dates unchanged", () => {
+	expect(formatCalendarDate("2027-13-45")).toBe("2027-13-45");
+	expect(formatCalendarDate("Jan 15")).toBe("Jan 15");
 });

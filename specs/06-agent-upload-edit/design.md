@@ -18,13 +18,13 @@
 ## 方案概述
 
 - **校验 schema**：`apps/web/src/lib/validation/agent-schema.ts` 用 Zod 4 定义 `agentFormSchema`，规则来自需求 3.4；长度用 `lib/text.ts` 的 `countChars(value)`（trim 后 `Array.from(value).length`，已确认）+ `.refine`；`endpoint` 用顶层正则校验 `https://` 并 `URL.canParse`；`payoutAddress` 用顶层正则 `/^0x[0-9a-fA-F]{40}$/`；Tag 属于所选分类的校验在组件层通过 `categories` 数据做 `superRefine`（schema 工厂 `createAgentFormSchema(categories)`）。数值常量（如 `NAME_MAX = 50`）集中命名。
-- **表单组件**：`components/agent/agent-form.tsx`，props：`mode: 'create' | 'edit'`、`defaultValues`、`onSubmit`、`submitLabel`。用 TanStack Form `useForm` + `validators: { onBlur, onChange 于提交后 }`；字段组件包装为 `components/form/form-field.tsx`（label、描述、字数、错误、`aria-*`）。
-- **分类 + Tag 选择**：`components/form/category-tag-field.tsx`（R07 复用），props：`maxTags`、`categoryId`、`tagIds`、`onChange`、`hint`；分类用 `select`，Tag 用 `toggle-group`（多选，满额时禁用未选项），未选分类时禁用并提示。切换分类时清空 Tag。
+- **表单组件**：`components/agent/agent-form.tsx`，props：`mode: 'create' | 'edit'`（决定提交按钮文案，不再单独传 `submitLabel`）、`defaultValues`、`onSubmit`、`categories` / `categoriesFailed` / `onRetryCategories`、`payoutAddressFallback`、`tagNotice`。用 TanStack Form `useForm` + `validationLogic: revalidateLogic({ mode: 'blur', modeAfterSubmission: 'change' })` + 表级 `validators.onDynamic: schema`：提交前只在失焦时校验，提交过一次后输入变化即校验；表级校验会算出所有字段的错误，字段只在「自己失焦过或已提交过」时显示错误。字段组件包装为 `components/form/form-field.tsx`（label、描述、字数、错误、`aria-*`）。
+- **分类 + Tag 选择**：`components/form/category-tag-field.tsx`（R07 复用），props：`maxTags`、`categoryId`、`tagIds`、`onChange`、`hint`、`notice`、`categories`、`categoryError` / `tagsError`、失焦回调。`onChange` 接收更新函数 `(current) => next`，由父组件读表单里的最新值再计算，连续快速操作不会互相覆盖（同 R04 的经验）。分类用 `select`；Tag 区是 `<fieldset>` + `<legend>`，内部用 `toggle-group`（多选，满额时禁用未选项），未选分类时 fieldset 禁用并提示先选分类。切换分类时清空 Tag。
 - **说明文案**：Tag 区上方用 `packages/ui` 的 `alert`（shadcn 添加）展示「Tag 决定能接到哪些任务」的说明及需求 4.1 的例子。
 - **上传页**：`app/agents/new/page.tsx` 套 `AuthGuard`；`components/agent/create-agent-page.tsx` 用 `useCreateAgent()`，`payoutAddress` 默认值取 `useAuth().user?.walletAddress ?? ''`（钱包地址在 ready 后才有，用 `form.setFieldValue` 在未被用户修改时补填）；成功后 `invalidateQueries` 市场列表与「我的 Agent」，`router.push('/agents/[id]')`。
-- **编辑页**：`app/agents/[agentId]/edit/page.tsx` 套 `AuthGuard`；`components/agent/edit-agent-page.tsx` 用 `useGetMyAgent(agentId)`（`/me/agents/{id}`）获取含 endpoint 的数据，403 → 无权限状态，404 → NotFoundState；保存用 `useUpdateAgent()`，成功后更新详情缓存并跳转详情。
-- **服务端错误映射**：`lib/apply-field-errors.ts` 把 `ApiError.fieldErrors` 映射到 TanStack Form 的字段错误（`form.setFieldMeta`），未匹配字段的错误 toast。
-- **焦点**：提交校验失败后聚焦第一个错误字段（按字段顺序查找 `aria-invalid="true"` 的元素）。
+- **编辑页**：`app/agents/[agentId]/edit/page.tsx` 套 `AuthGuard`，ID 格式非法直接 `notFound()`（与详情页一致）；`components/agent/edit-agent-page.tsx` 用 `useGetMyAgent(agentId)`（`/me/agents/{id}`）获取含 endpoint 的数据，403 → 无权限状态（`ForbiddenState`），404 → NotFoundState；Agent 和分类数据都到达后才挂载表单（预填时要按分类剔除失效 Tag），任一加载失败显示整页错误 + Retry。保存用 `useUpdateAgent()`，成功后把返回值写入详情缓存（去掉 endpoint）和 `/me/agents/{id}` 缓存、使市场列表和「我的 Agent」失效，再跳转详情。
+- **服务端错误映射**：`lib/apply-field-errors.ts` 把 `ApiError.fieldErrors` 写进字段的 `errorMap.onServer`（`errorSourceMap` 记为 `field`，其他字段变化触发的表级校验不会清掉它），未匹配字段的错误 toast；该字段值变化时由表单的 `listeners.onChange` 调用 `clearServerError` 清除。
+- **焦点**：提交校验失败或后端返回字段错误后，按 `AGENT_FORM_FIELDS` 的字段顺序找第一个有错误的字段，按控件 ID 聚焦（Tag 区聚焦其中第一个可用选项）。不依赖 DOM 上的 `aria-invalid`，避免状态更新还没渲染时找不到元素。
 
 ## 涉及模块 / 文件
 
@@ -37,7 +37,7 @@ apps/web/src/
 ├── components/agent/edit-agent-page.tsx
 ├── components/form/form-field.tsx
 ├── components/form/category-tag-field.tsx     # R07 复用
-├── components/forbidden-state.tsx
+├── components/forbidden-state.tsx            # 403 说明（不渲染受保护内容）
 ├── lib/validation/agent-schema.ts
 ├── lib/text.ts
 ├── lib/apply-field-errors.ts

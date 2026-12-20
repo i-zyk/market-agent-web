@@ -282,3 +282,17 @@ Biome 会自动修复大多数格式和常见代码问题。提交前运行 `pnp
 - [2026-12-19][R04] Next.js App Router 的同页客户端筛选可用原生 `history.replaceState` 更新 URL，再通过 `useSearchParams` 渲染。连续操作从 `window.location` 读最新值，可以避免上一轮渲染中的查询参数覆盖已更新的筛选。
 - [2026-12-19][R04] Base UI `ToggleGroup` 的 `onValueChange` 基于本次渲染的选中数组。URL 驱动的多选用单项 `onPressedChange` 传递变化，由更新函数读取当前 URL 合并选中值，避免快速键盘操作覆盖其他 Tag。
 - [2026-12-19][R05] Next.js 16 页面调用 `notFound()` 时，渲染的是 not-found.tsx，但 `<head>` 仍用本页的 `metadata`；页面可能 404 时用 `generateMetadata` 按参数给出「Not found」标题（不取数据），与 not-found.tsx 一致。
+- [2026-12-19][R06] TanStack Form 的表级校验（`validators.onDynamic` 配 Zod schema）每次失焦或变化都会算出所有字段的错误；要做到「失焦后才显示」，渲染时用 `meta.isBlurred || submissionAttempts > 0` 判断是否显示错误，而不是看错误是否存在。
+- [2026-12-19][R06] TanStack Form 用 `revalidateLogic` 时，没有字段级 validators 的字段不会跑字段级的 onServer 校验，用 `setFieldMeta` 写进 `errorMap.onServer` 的后端错误改值后也不会自动清除；来源记成 `form` 又会被任意字段的表级校验整体清掉。做法是来源记为 `field`，在 `useForm` 的 `listeners.onChange` 里只清当前字段的 onServer 错误（见 `lib/apply-field-errors.ts`）。
+- [2026-12-19][R06] TanStack Form 的 `onSubmitInvalid` 回调执行时，新的 `aria-invalid` 可能还没渲染到 DOM 上；提交失败后要聚焦第一个出错字段，按字段顺序读 `form.getFieldMeta(name).errors`，再按控件 ID 聚焦，不要查询 DOM 上的 `[aria-invalid]`。
+- [2026-12-19][R06] Base UI Select 在 jsdom 里可以直接用 `user.click(combobox)` 再点 `option` 来选值；`<legend>` 必须是 `<fieldset>` 的第一个子元素才能成为它的可访问名称，Tag 选择区用 fieldset + legend 取名，`disabled` 由 fieldset 统一控制。
+- [2026-12-19][R06] Biome 会把 `noNoninteractiveElementInteractions` 报在 fieldset 的 `onBlur` 上，也会把 `noJsxPropsBind` 报在 render-prop 里内联的箭头函数上。做法：blur 处理器挂到内部的 ToggleGroup 组件上；输入控件包一层接收 `onValueChange` 的小组件，直接传 `field.handleChange`。
+- [2026-12-19][R06] Playwright 纯键盘用例里，用 Enter 选中 Base UI Select 的选项后，要先等 listbox 隐藏、焦点回到触发按钮再按 Tab；表单依赖接口数据（如分类）时，要先等对应控件出现再开始 Tab，否则在并行或复跑时会偶发失败。
+- [2026-12-19][R06] 共享 shadcn 的 `Alert` 自带 `role="alert"`。用作静态说明时，传 `role="note"` 覆盖，避免页面一渲染就被读屏打断播报。
+- [2026-12-19][R08] `Task.deadline` 是不带时间的 `YYYY-MM-DD`，用 `formatDate`（`new Date(...)` 按本地时区格式化）在 UTC 以西的时区会显示成前一天；只有日期的字段用 `lib/format.ts` 的 `formatCalendarDate`（按 UTC 解析和格式化）。
+- [2026-12-19][R08] `PaginationBar` 有两种模式：URL 驱动的页码传 `getPageHref`（链接），组件 state 里的页码传 `onPageChange`（按钮），二者只能传一个；按钮模式不要在 JSX 里给每个页码写内联箭头函数（Biome `noJsxPropsBind` 会报错），页码放在 `data-page` 上，共用一个处理函数。
+- [2026-12-19][R08] `AgentCard` 的标题默认是 h2；放在已有 h2 标题的区域里（如任务详情的 Matched agents）时传 `headingLevel="h3"`。测试里按 `getByRole("listitem")` 数卡片会把卡片内部的 Tag 列表也算进去，应按卡片标题（heading）计数；卡片的 Tag 列表也叫 `Tags`，页面级 Tags 列表要限定范围或取 `.first()`。
+- [2026-12-19][R08] `npx shadcn@latest add <组件> -c packages/ui` 遇到已存在的依赖组件（如 button.tsx）会交互询问是否覆盖，在非交互环境会卡住；用 `yes n | npx shadcn@latest add ...` 拒绝覆盖。生成的文件未按 Biome 格式化，参照 dialog.tsx 加入 biome.json 关闭格式化的 override。
+- [2026-12-19][R08] mock 中新发布的任务若有匹配，会为排名前 2 的 Agent 自动生成示例结果（文字、链接各一条），任务状态因此是 `in_progress` 而不是 `matched`；断言新任务状态的测试要按此预期。
+- [2026-12-19][R08] Base UI 的 `AlertDialogTrigger` / `DialogTrigger` 用 `render={<Button />}` 时，`disabled`、`aria-busy` 要传给 Trigger 本身而不是 render 的 Button；由 Trigger 打开的对话框按 Esc 或 Cancel 关闭后，焦点会自动回到触发按钮，不需要手动管理。
+- [2026-12-19][R08] `next/image` 加上 `unoptimized` 后可以直接加载任意域名的远程图片，不需要配置 `images.remotePatterns`；`fill` 模式的父元素必须设置 `relative` 定位和尺寸。

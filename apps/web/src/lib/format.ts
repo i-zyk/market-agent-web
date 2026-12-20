@@ -18,3 +18,24 @@ export const formatDate = (iso: string): string => {
 	}
 	return dateFormatter.format(date);
 };
+
+const CALENDAR_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/u;
+const calendarDateFormatter = new Intl.DateTimeFormat("en", {
+	dateStyle: "medium",
+	timeZone: "UTC",
+});
+
+/**
+ * 把不带时间的日期（`YYYY-MM-DD`，如任务截止日期）格式化为 `Jan 15, 2027`。
+ * 按 UTC 解析和格式化，任何时区都显示同一天；格式不对时原样返回。
+ */
+export const formatCalendarDate = (value: string): string => {
+	if (!CALENDAR_DATE_PATTERN.test(value)) {
+		return value;
+	}
+	const date = new Date(`${value}T00:00:00Z`);
+	if (Number.isNaN(date.getTime())) {
+		return value;
+	}
+	return calendarDateFormatter.format(date);
+};
