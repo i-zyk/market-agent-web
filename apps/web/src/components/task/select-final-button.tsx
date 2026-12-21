@@ -52,7 +52,7 @@ const ALWAYS_CURRENT: SessionCheck = () => true;
 
 /**
  * 选定最终结果的 mutation。成功后用返回的任务更新详情缓存、把已缓存的结果标记为最终结果，
- * 再让结果列表和「我的任务」重新获取；失败时 toast，界面保持原状（404/409 时重新获取）。
+ * 将结果列表标记为过期并刷新「我的任务」；失败时 toast（404/409 时重新获取）。
  */
 export const useSelectFinal = (taskId: string) => {
 	const queryClient = useQueryClient();
@@ -89,7 +89,11 @@ export const useSelectFinal = (taskId: string) => {
 						}
 				);
 				toast.success(messages.taskDetail.selectedToast);
-				void queryClient.invalidateQueries({ queryKey: resultsKey });
+				// 最终结果可能移到第一页。保留当前页直到翻页或刷新，让确认窗能先归还焦点。
+				void queryClient.invalidateQueries({
+					queryKey: resultsKey,
+					refetchType: "none",
+				});
 				void queryClient.invalidateQueries({
 					queryKey: getListMyTasksQueryKey(),
 				});

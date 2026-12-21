@@ -1,6 +1,7 @@
 "use client";
 
 import { useGetMatchingAgentCount } from "@market-agent-web/api-client";
+import { Button } from "@market-agent-web/ui/components/button";
 import { Loader2 } from "lucide-react";
 
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
@@ -70,9 +71,11 @@ const MatchingMessage = ({
  */
 export const MatchingCount = ({
 	categoryId,
+	onAdjustTags,
 	tagIds,
 }: {
 	categoryId: string;
+	onAdjustTags: () => void;
 	tagIds: readonly string[];
 }) => {
 	const criteriaKey = toCriteriaKey(categoryId, tagIds);
@@ -89,6 +92,8 @@ export const MatchingCount = ({
 
 	const active = criteriaKey !== "";
 	const loading = active && (criteriaKey !== debouncedKey || query.isFetching);
+	const noMatches =
+		active && !loading && !query.isError && query.data?.count === 0;
 	const content = active ? (
 		<MatchingMessage
 			count={query.data?.count}
@@ -97,10 +102,22 @@ export const MatchingCount = ({
 		/>
 	) : null;
 
-	// 状态区始终挂载，内容变化时读屏器才能可靠地播报。
 	return (
-		<p className="min-h-5 text-xs/relaxed" role="status">
-			{content}
-		</p>
+		<div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+			{/* 状态区始终挂载，内容变化时读屏器才能可靠地播报。 */}
+			<p className="min-h-5 text-xs/relaxed" role="status">
+				{content}
+			</p>
+			{noMatches ? (
+				<Button
+					onClick={onAdjustTags}
+					size="sm"
+					type="button"
+					variant="outline"
+				>
+					{t.adjustTags}
+				</Button>
+			) : null}
+		</div>
 	);
 };

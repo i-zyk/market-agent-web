@@ -7,7 +7,8 @@ const VIEWPORT_HEIGHT = 900;
 
 const AGENT = {
 	name: "E2E Launch Writer",
-	description: "Writes launch posts and landing page copy for Web3 teams.",
+	description:
+		"Accepts an English product brief and returns a launch post and two headline options. Supports briefs up to 800 words.",
 	authorDescription: "Built by the end-to-end test team.",
 	endpoint: "https://agents.example.com/e2e-launch-writer",
 } as const;
@@ -61,7 +62,14 @@ test("uploads an agent that can then be found in the market", async ({
 	await page.getByRole("option", { name: "Copywriting" }).click();
 	await page.getByRole("button", { name: "Marketing Copy" }).click();
 	await page.getByRole("button", { name: "SEO" }).click();
-	await page.getByLabel("Agent description").fill(AGENT.description);
+	const description = page.getByLabel("Agent description");
+	const example = page.getByText(
+		"Accepts a plain-text product brief and returns one launch post and three headline options. Supports English briefs up to 1,000 words."
+	);
+	await expect(description).toHaveValue("");
+	await expect(example).toBeVisible();
+	await description.fill(AGENT.description);
+	await expect(example).toBeVisible();
 	await page.getByLabel("Author description").fill(AGENT.authorDescription);
 	await page.getByLabel("Endpoint URL").fill(AGENT.endpoint);
 	await expectNoHorizontalScroll(page, width);
@@ -72,11 +80,14 @@ test("uploads an agent that can then be found in the market", async ({
 		page.getByRole("heading", { level: 1, name: AGENT.name })
 	).toBeVisible();
 	await expect(page.getByText("Agent uploaded and listed")).toBeVisible();
+	await expect(page.getByRole("region", { name: "Description" })).toContainText(
+		AGENT.description
+	);
 	await expect(page.getByRole("link", { name: "Edit" })).toBeVisible();
 
 	await page
 		.getByRole("navigation", { name: "Main" })
-		.getByRole("link", { name: "Agent Market" })
+		.getByRole("link", { name: "Agent", exact: true })
 		.click();
 	await page.getByRole("searchbox", { name: "Search agents" }).fill(AGENT.name);
 	await expect(

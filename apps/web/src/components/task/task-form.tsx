@@ -75,6 +75,7 @@ export const EMPTY_TASK_FORM: TaskFormValues = {
 export interface TaskFormProps {
 	categories: readonly Category[] | undefined;
 	categoriesFailed?: boolean;
+	defaultValues?: TaskFormValues;
 	onRetryCategories?: () => void;
 	/**
 	 * 提交合法的表单：成功时由调用方 toast 并跳转，返回 `true`；结果已不属于当前会话（请求期间换了账号）
@@ -109,6 +110,7 @@ const TagHint = () => (
 export const TaskForm = ({
 	categories,
 	categoriesFailed = false,
+	defaultValues = EMPTY_TASK_FORM,
 	onRetryCategories,
 	onSubmit,
 	retryingCategories = false,
@@ -171,7 +173,7 @@ export const TaskForm = ({
 	};
 
 	const form = useForm({
-		defaultValues: EMPTY_TASK_FORM,
+		defaultValues,
 		validationLogic: revalidateLogic({
 			mode: "blur",
 			modeAfterSubmission: "change",
@@ -250,6 +252,7 @@ export const TaskForm = ({
 	};
 
 	const busy = isSubmitting || saved;
+	const focusTags = () => focusControl(ids.tagIds);
 
 	return (
 		<form className="min-w-0 space-y-6" noValidate onSubmit={submit}>
@@ -298,6 +301,7 @@ export const TaskForm = ({
 								/>
 								<MatchingCount
 									categoryId={categoryField.state.value}
+									onAdjustTags={focusTags}
 									tagIds={tagsField.state.value}
 								/>
 							</div>

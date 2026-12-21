@@ -423,9 +423,21 @@ it("selects a final result once and returns 409 afterwards", async () => {
 			headers: MOCK_USER_HEADERS,
 		});
 
+	const firstResultPage = async () => {
+		const response = await fetch(
+			`${API_PREFIX}/tasks/${task.id}/results?pageSize=1`,
+			{
+				headers: MOCK_USER_HEADERS,
+			}
+		);
+		return await response.json();
+	};
+	const before = await firstResultPage();
+	expect(before.items[0]?.id).not.toBe(first.id);
 	const selected = await select(first.id);
 	const updated = await selected.json();
 	const again = await select(second.id);
+	const after = await firstResultPage();
 
 	expect(selected.status).toBe(200);
 	expect(updated).toMatchObject({
@@ -433,4 +445,6 @@ it("selects a final result once and returns 409 afterwards", async () => {
 		finalResultId: first.id,
 	});
 	expect(again.status).toBe(409);
+	expect(after.items).toMatchObject([{ id: first.id, isFinal: true }]);
+	expect(after.total).toBe(before.total);
 });

@@ -95,16 +95,47 @@ it("shows No deadline and the raw budget string", async () => {
 	expect(screen.getByText(`${logoTask.budget} USDC`)).toBeTruthy();
 });
 
-it("shows the publisher the results area with Select as Final buttons", async () => {
+it("shows the publisher the task summary and switches submissions", async () => {
+	const user = userEvent.setup();
+	const requests = spyOnFetch();
 	signInMockUser();
 	renderTaskDetail(walletTask.id);
 
 	const results = await screen.findByRole("region", { name: "Results" });
-	const items = await within(results).findAllByRole("article");
-	expect(items).toHaveLength(seedTaskResults(walletTask.id).length);
+	const tabs = await within(results).findAllByRole("tab");
+	const submissions = seedTaskResults(walletTask.id).length;
+	expect(tabs).toHaveLength(submissions);
+	const progress = within(
+		screen.getByRole("region", { name: "Task progress" })
+	);
+	expect(progress.getByText("In progress")).toBeTruthy();
 	expect(
-		selectButtons().every((button) => !button.hasAttribute("disabled"))
-	).toBe(true);
+		progress.getByText(String(walletTask.matchedAgentIds.length))
+	).toBeTruthy();
+	expect(progress.getByText(String(submissions))).toBeTruthy();
+	await user.click(within(results).getByRole("tab", { name: "Thread Weaver" }));
+	expect(
+		within(results).getByRole("article", { name: "Result from Thread Weaver" })
+	).toBeTruthy();
+	expect(selectButtons()).toHaveLength(1);
+	expect(selectButtons()[0]?.hasAttribute("disabled")).toBe(false);
+
+	const refresh = progress.getByRole("button", { name: "Refresh" });
+	await waitFor(() => expect(refresh.getAttribute("aria-busy")).toBe("false"));
+	requests.mockClear();
+	await user.click(refresh);
+	await waitFor(() => {
+		expect(
+			requests.mock.calls.some(([input, init]) =>
+				isTaskDetailRequest(input, init, walletTask.id)
+			)
+		).toBe(true);
+		expect(
+			requests.mock.calls.some(([input]) =>
+				isTaskResultsRequest(input, walletTask.id)
+			)
+		).toBe(true);
+	});
 });
 
 it("hides results from a non-publisher and never requests them", async () => {
@@ -135,6 +166,11 @@ it("hides results from a guest viewing the publisher's task", async () => {
 
 	expect(await findHeading(walletTask.title)).toBeTruthy();
 	expect(screen.queryByRole("region", { name: "Results" })).toBeNull();
+	expect(
+		within(screen.getByRole("region", { name: "Task progress" })).queryByText(
+			"Submissions"
+		)
+	).toBeNull();
 	expect(
 		fetchSpy.mock.calls.some(([input]) =>
 			isTaskResultsRequest(input, walletTask.id)
@@ -285,15 +321,17 @@ it("selects the final result after confirmation", async () => {
 	signInMockUser();
 	renderTaskDetail(walletTask.id);
 	await screen.findByRole("region", { name: "Results" });
-	const items = await within(resultsRegion()).findAllByRole("article");
-	const last = items.at(-1);
-	if (!last) {
-		throw new Error("No result items.");
-	}
-	const chosenName = last.getAttribute("aria-label");
+	const resultView = within(resultsRegion());
+	const chosenName = "Result from Thread Weaver";
+	await user.click(
+		await resultView.findByRole("tab", { name: "Thread Weaver" })
+	);
 
 	await user.click(
-		within(last).getByRole("button", { name: "Select as Final" })
+		within(resultView.getByRole("article", { name: chosenName })).getByRole(
+			"button",
+			{ name: "Select as Final" }
+		)
 	);
 	const dialog = await screen.findByRole("alertdialog");
 	await user.click(
@@ -319,16 +357,57 @@ it("selects the final result after confirmation", async () => {
 	});
 	expect(document.activeElement).toBe(trigger);
 	expect(trigger.getAttribute("aria-disabled")).toBe("true");
-	for (const button of selectButtons()) {
-		if (button !== trigger) {
-			expect(button.hasAttribute("disabled")).toBe(true);
-		}
-	}
 	// 焦点离开后恢复原生 disabled；再次点击也不会打开对话框。
 	await user.click(trigger);
 	expect(screen.queryByRole("alertdialog")).toBeNull();
 	await user.tab();
 	await waitFor(() => expect(trigger.hasAttribute("disabled")).toBe(true));
+	await user.click(resultView.getByRole("tab", { name: "Slogan Smith" }));
+	expect(selectButtons()[0]?.hasAttribute("disabled")).toBe(true);
+	await user.click(screen.getByRole("link", { name: "View final result" }));
+	expect(resultView.getByRole("article", { name: chosenName })).toBeTruthy();
+});
+
+it("keeps focus after selecting on page two and finds the final result on page one", async () => {
+	const user = userEvent.setup();
+	signInMockUser();
+	interceptFetch(async (input, init, mswFetch) => {
+		if (
+			typeof input === "string" &&
+			isTaskResultsRequest(input, walletTask.id)
+		) {
+			const url = new URL(input);
+			url.searchParams.set("pageSize", "1");
+			return await mswFetch(url.href, init);
+		}
+		return await mswFetch(input, init);
+	});
+	renderTaskDetail(walletTask.id);
+	const region = await screen.findByRole("region", { name: "Results" });
+	const results = within(region);
+	await user.click(await results.findByRole("button", { name: "Page 2" }));
+	const chosen = within(
+		await results.findByRole("article", { name: "Result from Thread Weaver" })
+	);
+	const trigger = chosen.getByRole("button", { name: "Select as Final" });
+	await user.click(trigger);
+	const dialog = within(await screen.findByRole("alertdialog"));
+	await user.click(dialog.getByRole("button", { name: "Select as Final" }));
+
+	await waitFor(() => expect(document.activeElement).toBe(trigger));
+	expect(chosen.getByText("Final")).toBeTruthy();
+	await user.click(screen.getByRole("link", { name: "View final result" }));
+	await waitFor(() => expect(region.getAttribute("aria-busy")).toBe("false"));
+	await waitFor(() =>
+		expect(
+			results
+				.getByRole("button", { name: "Page 1" })
+				.getAttribute("aria-current")
+		).toBe("page")
+	);
+	expect(
+		await results.findByRole("article", { name: "Result from Thread Weaver" })
+	).toBeTruthy();
 });
 
 it("shows the server message on 409 and reloads the task", async () => {
@@ -578,6 +657,11 @@ it("hides cached results when a later request is refused", async () => {
 		await screen.findByText("Only the task publisher can see the results.")
 	).toBeTruthy();
 	expect(within(resultsRegion()).queryAllByRole("article")).toHaveLength(0);
+	expect(
+		within(screen.getByRole("region", { name: "Task progress" })).getByText(
+			"Unavailable"
+		)
+	).toBeTruthy();
 });
 
 it("keeps keyboard focus on the page button while the next page loads", async () => {

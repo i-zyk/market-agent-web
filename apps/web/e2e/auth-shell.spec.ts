@@ -13,7 +13,12 @@ test("continues a protected desktop link after mock login", async ({
 	await page.goto("/");
 	await expect(page).toHaveURL(MARKET_PATH);
 	const nav = page.getByRole("navigation", { name: "Main" });
-	await expect(nav.getByRole("link", { name: "Agent Market" })).toHaveAttribute(
+	await expect(nav.getByRole("link")).toHaveText([
+		"Agent",
+		"Jobs",
+		"Dashboard",
+	]);
+	await expect(nav.getByRole("link", { name: "Agent" })).toHaveAttribute(
 		"aria-current",
 		"page"
 	);
@@ -24,16 +29,16 @@ test("continues a protected desktop link after mock login", async ({
 	await page.keyboard.press("Enter");
 	await expect(page.getByRole("main")).toBeFocused();
 	const marketUrl = page.url();
-	await nav.getByRole("link", { name: "My Account" }).click();
+	await nav.getByRole("link", { name: "Dashboard" }).click();
 	const dialog = page.getByRole("dialog", { name: "Mock login" });
 	await expect(dialog).toBeVisible();
 	await dialog.getByRole("button", { name: "Cancel" }).click();
 	await expect(dialog).toBeHidden();
 	await expect(page).toHaveURL(marketUrl);
-	await nav.getByRole("link", { name: "My Account" }).click();
+	await nav.getByRole("link", { name: "Dashboard" }).click();
 	await dialog.getByRole("button", { name: "Continue as test user" }).click();
 	await expect(page).toHaveURL(ACCOUNT_PATH);
-	await expect(nav.getByRole("link", { name: "My Account" })).toHaveAttribute(
+	await expect(nav.getByRole("link", { name: "Dashboard" })).toHaveAttribute(
 		"aria-current",
 		"page"
 	);
@@ -74,7 +79,12 @@ test("uses the mobile menu with a keyboard and continues to the protected route"
 	await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
 	await page.setViewportSize({ width: 375, height: 812 });
 	await trigger.press("Enter");
-	await drawer.getByRole("link", { name: "Post a Task" }).press("Enter");
+	await expect(drawer.getByRole("link")).toHaveText([
+		"Agent",
+		"Jobs",
+		"Dashboard",
+	]);
+	await drawer.getByRole("link", { name: "Jobs" }).press("Enter");
 	const login = page.getByRole("dialog", { name: "Mock login" });
 	await login.getByRole("button", { name: "Continue as test user" }).click();
 	await expect(page).toHaveURL(NEW_TASK_PATH);

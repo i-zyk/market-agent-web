@@ -441,7 +441,7 @@ paths:
       tags: [ tasks ]
       operationId: listTaskResults
       summary: 任务的交付结果
-      description: 只有任务发布者能查看，其他用户返回 403。按提交时间从新到旧。
+      description: 只有任务发布者能查看，其他用户返回 403。最终结果在分页前排到第一位，其余按提交时间从新到旧。
       security:
         - bearerAuth: []
       parameters:

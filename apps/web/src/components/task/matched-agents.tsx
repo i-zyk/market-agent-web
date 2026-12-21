@@ -4,8 +4,10 @@ import {
 	getListTaskMatchedAgentsQueryKey,
 	useListTaskMatchedAgents,
 } from "@market-agent-web/api-client";
-import { Button } from "@market-agent-web/ui/components/button";
+import { Button, buttonVariants } from "@market-agent-web/ui/components/button";
 import { Empty } from "@market-agent-web/ui/components/empty";
+import { cn } from "@market-agent-web/ui/lib/utils";
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { useState } from "react";
 
@@ -39,12 +41,7 @@ const MatchedAgentsSkeleton = () => (
 	</div>
 );
 
-/**
- * 匹配到的 Agent（R08-AC3、R08-AC4）：列表和顺序以后端为准，复用市场的卡片；
- * 页码只保存在组件 state 里，不同步到 URL。
- */
-export const MatchedAgents = ({ taskId }: { taskId: string }) => {
-	const t = messages.taskDetail;
+export const useMatchedAgentsPage = (taskId: string) => {
 	const [page, setPage] = useState<number>(1);
 	const agents = useListTaskMatchedAgents(
 		taskId,
@@ -57,13 +54,32 @@ export const MatchedAgents = ({ taskId }: { taskId: string }) => {
 			},
 		}
 	);
+	return { agents, page, setPage };
+};
 
+export const MatchedAgents = ({
+	agents,
+	page,
+	repostTaskId,
+	setPage,
+}: ReturnType<typeof useMatchedAgentsPage> & { repostTaskId?: string }) => {
+	const t = messages.taskDetail;
 	let content: ReactNode;
 	if (agents.data) {
 		const { items, total, pageSize } = agents.data;
 		content =
 			items.length === 0 ? (
-				<p className="text-muted-foreground text-sm">{t.noMatchedAgents}</p>
+				<div className="space-y-3">
+					<p className="text-muted-foreground text-sm">{t.noMatchedAgents}</p>
+					{repostTaskId && total === 0 ? (
+						<Link
+							className={cn(buttonVariants({ variant: "outline" }))}
+							href={`/tasks/new?fromTask=${repostTaskId}`}
+						>
+							{t.repostTask}
+						</Link>
+					) : null}
+				</div>
 			) : (
 				<>
 					<ul className={MARKET_GRID_CLASSES}>

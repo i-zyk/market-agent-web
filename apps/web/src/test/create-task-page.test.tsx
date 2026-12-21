@@ -18,10 +18,17 @@ import {
 } from "./agent-detail-harness";
 import type { User } from "./agent-form-harness";
 import { chooseCategory, field, renderWithAuth } from "./agent-form-harness";
+import { findSeedTask, isTaskDetailRequest } from "./task-detail-harness";
 
-const router = vi.hoisted(() => ({ push: vi.fn() }));
+const router = vi.hoisted(() => ({
+	push: vi.fn(),
+	search: new URLSearchParams(),
+}));
 
-vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("next/navigation", () => ({
+	useRouter: () => router,
+	useSearchParams: () => router.search,
+}));
 
 const CREATE_PATH = "/api/v1/tasks";
 const BAD_REQUEST_STATUS = 400;
@@ -62,6 +69,7 @@ beforeEach(() => {
 afterEach(() => {
 	signOutMockUser();
 	router.push.mockReset();
+	router.search.delete("fromTask");
 	vi.restoreAllMocks();
 });
 
@@ -181,6 +189,45 @@ it("shows the number of matching agents once a category and a tag are chosen", a
 	await waitFor(() =>
 		expect(screen.getByRole("status").textContent).toContain("4 agents match")
 	);
+});
+
+it("clears an expired deadline when prefilling an owned task", async () => {
+	const task = findSeedTask(
+		"Forecast token holders from on-chain data in a spreadsheet"
+	);
+	router.search.set("fromTask", task.id);
+	interceptFetch(async (input, init, mswFetch) => {
+		const response = await mswFetch(input, init);
+		if (isTaskDetailRequest(input, init, task.id)) {
+			const original: Task = await response.json();
+			return Response.json({ ...original, deadline: dayOffset(-1) });
+		}
+		return response;
+	});
+	await renderCreatePage();
+
+	expect(
+		await screen.findByText(
+			"The original deadline has passed. You can set a new deadline."
+		)
+	).toBeTruthy();
+	expect((field("Title") as HTMLInputElement).value).toBe(task.title);
+	expect(deadlineInput().value).toBe("");
+	expect(tagButton("Forecasting").getAttribute("aria-pressed")).toBe("true");
+});
+
+it("does not prefill a task owned by someone else", async () => {
+	const task = findSeedTask("Review a staking contract before mainnet");
+	router.search.set("fromTask", task.id);
+	renderWithAuth(<CreateTaskPage />);
+
+	expect((await screen.findByRole("alert")).textContent).toContain(
+		"You can repost your own tasks."
+	);
+	expect(screen.queryByLabelText("Title")).toBeNull();
+	expect(
+		screen.getByRole("link", { name: "Start a new task" }).getAttribute("href")
+	).toBe("/tasks/new");
 });
 
 it("shows every error and focuses the first invalid field when submitting an empty form", async () => {

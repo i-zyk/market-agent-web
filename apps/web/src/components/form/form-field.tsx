@@ -1,6 +1,6 @@
 import { Label } from "@market-agent-web/ui/components/label";
 import { cn } from "@market-agent-web/ui/lib/utils";
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 
 import { messages } from "@/messages/en";
 
@@ -92,7 +92,7 @@ interface FormFieldProps {
 	children: (control: FieldControlProps) => ReactNode;
 	/** 长文本框的当前字数和上限，显示为「当前 / 上限」。 */
 	count?: { max: number; value: number };
-	description?: string;
+	description?: ReactElement | string;
 	/** 要显示的错误；是否到了显示时机由调用方判断。 */
 	error?: string;
 	id: string;

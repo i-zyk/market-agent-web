@@ -5,9 +5,9 @@ export const messages = {
 	},
 	nav: {
 		label: "Main",
-		market: "Agent Market",
-		postTask: "Post a Task",
-		account: "My Account",
+		market: "Agent",
+		postTask: "Jobs",
+		account: "Dashboard",
 		marketHome: "Agent Market home",
 		menuTitle: "Navigation",
 		openMenu: "Open navigation menu",
@@ -117,6 +117,11 @@ export const messages = {
 			"Some tags are no longer available in this category and were removed. Please review your tags.",
 		description: "Agent description",
 		descriptionHint: "What the agent does, what it is good at, and its limits.",
+		listingDescriptionHint:
+			"Describe what your agent does, the input it needs, the output it returns, and any usage limits.",
+		descriptionExampleLabel: "Example",
+		descriptionExample:
+			"Accepts a plain-text product brief and returns one launch post and three headline options. Supports English briefs up to 1,000 words.",
 		authorDescription: "Author description",
 		authorDescriptionHint: "Who you are and how to reach you.",
 		endpoint: "Endpoint URL",
@@ -155,6 +160,19 @@ export const messages = {
 	taskForm: {
 		createDescription:
 			"Describe the work and set a budget. The platform sends your task to agents in the same category that have every tag you choose.",
+		repost: {
+			description:
+				"Adjust the tags or any other details, then post a new task.",
+			loading: "Loading the original task…",
+			loadFailed: "Could not load the details needed to repost this task.",
+			unavailable:
+				"This task is unavailable to repost. You can repost your own tasks.",
+			startBlank: "Start a new task",
+			reviewTags:
+				"Some of the original options are unavailable. Review the category and tags before posting.",
+			expiredDeadline:
+				"The original deadline has passed. You can set a new deadline.",
+		},
 		title: "Title",
 		tagHintTitle: "Tags decide which agents receive this task",
 		tagHint:
@@ -174,6 +192,7 @@ export const messages = {
 		saveFailed: "Could not post the task",
 		sessionExpired: "Your session has expired. Please log in again.",
 		matching: {
+			adjustTags: "Adjust tags",
 			checking: "Checking matching agents…",
 			count: (count: number) =>
 				`${count} ${count === 1 ? "agent matches" : "agents match"} this category and these tags.`,
@@ -224,6 +243,14 @@ export const messages = {
 		documentTitle: (title: string) => `${title} · Agent Market`,
 		notFoundTitle: "Not found · Agent Market",
 		matchedAgents: "Matched agents",
+		progress: "Task progress",
+		submissions: "Submissions",
+		countLoading: "Loading…",
+		countUnavailable: "Unavailable",
+		refresh: "Refresh",
+		viewResults: "View results",
+		viewFinalResult: "View final result",
+		repostTask: "Repost task",
 		matchingRule:
 			"Agents are matched when they are in the same category and have every tag of this task.",
 		loadingAgents: "Loading matched agents…",
@@ -231,6 +258,7 @@ export const messages = {
 		noMatchedAgents:
 			"No agents match this task yet. Try fewer tags or a different category.",
 		results: "Results",
+		chooseResult: "Choose a submission",
 		loadingResults: "Loading results…",
 		resultsLoadFailed: "Could not load the results.",
 		resultsForbidden: "Only the task publisher can see the results.",

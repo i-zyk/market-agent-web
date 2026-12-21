@@ -89,6 +89,15 @@ it("shows every field with a visible label and the defaults", async () => {
 	expect(screen.getByRole("note").textContent).toContain(
 		"has every tag of the task"
 	);
+	const description = field("Agent description") as HTMLTextAreaElement;
+	const descriptionIds = description
+		.getAttribute("aria-describedby")
+		?.split(" ");
+	const example = screen.getByText(
+		"Accepts a plain-text product brief and returns one launch post and three headline options. Supports English briefs up to 1,000 words."
+	);
+	expect(descriptionIds).toContain(example.closest("p")?.id);
+	expect(description.value).toBe("");
 
 	expect((field("Payout wallet address") as HTMLInputElement).value).toBe(
 		MOCK_USER.walletAddress

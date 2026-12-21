@@ -1,7 +1,7 @@
 import { createSeedDatabase } from "@market-agent-web/api-client/mocks/seed";
 import type { QueryClient } from "@tanstack/react-query";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { toast } from "sonner";
 import { afterEach, expect, it, vi } from "vitest";
 
@@ -65,12 +65,20 @@ afterEach(() => {
 });
 
 /** 用应用里的 QueryClient（带全局错误 toast）渲染，可以断言失败时不弹 toast。 */
-const renderCount = (categoryId: string, tagIds: readonly string[]) => {
+const renderCount = (
+	categoryId: string,
+	tagIds: readonly string[],
+	onAdjustTags = vi.fn()
+) => {
 	const queryClient: QueryClient = makeQueryClient();
 	queryClient.setDefaultOptions({ queries: { retryDelay: 0 } });
 	const view = (nextCategoryId: string, nextTagIds: readonly string[]) => (
 		<QueryClientProvider client={queryClient}>
-			<MatchingCount categoryId={nextCategoryId} tagIds={nextTagIds} />
+			<MatchingCount
+				categoryId={nextCategoryId}
+				onAdjustTags={onAdjustTags}
+				tagIds={nextTagIds}
+			/>
 		</QueryClientProvider>
 	);
 	const { rerender } = render(view(categoryId, tagIds));
@@ -142,14 +150,22 @@ it("shows only the result for the latest selection after quick changes", async (
 	);
 });
 
-it("suggests fewer tags or another category when no agent matches", async () => {
-	renderCount(COPYWRITING, [EMAIL, CHINESE]);
+it("offers to adjust tags only when no agent matches", async () => {
+	const adjustTags = vi.fn();
+	const update = renderCount(COPYWRITING, [EMAIL, CHINESE], adjustTags);
 	const status = screen.getByRole("status");
 
 	await waitFor(() => expect(status.textContent).toContain("0 agents match"));
 	expect(status.textContent).toContain(
 		"Try fewer tags or a different category."
 	);
+	fireEvent.click(screen.getByRole("button", { name: "Adjust tags" }));
+	expect(adjustTags).toHaveBeenCalledOnce();
+
+	update(COPYWRITING, [MARKETING_COPY, ENGLISH]);
+	expect(screen.queryByRole("button", { name: "Adjust tags" })).toBeNull();
+	await waitFor(() => expect(status.textContent).toContain("4 agents match"));
+	expect(screen.queryByRole("button", { name: "Adjust tags" })).toBeNull();
 });
 
 it("shows a failure only inside the component, without a global toast", async () => {

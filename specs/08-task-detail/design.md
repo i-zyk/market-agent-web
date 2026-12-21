@@ -15,15 +15,15 @@
 ## 方案概述
 
 - **页面**：`app/tasks/[taskId]/page.tsx`（服务端外壳）→ 客户端 `components/task/task-detail-view.tsx`，`useGetTask(taskId)`；数据到达后渲染 `<title>`（同 R05 的取舍）。
-- **任务信息**：`components/task/task-info.tsx`；状态徽标 `components/task/task-status-badge.tsx` 用查表 `TASK_STATUS_META: Record<TaskStatus, { label, variant, icon }>`（R09 复用），文字 + 图标 + 颜色。
+- **任务信息**：`components/task/task-info.tsx`；页首展示任务状态、匹配 Agent 总数，发布者还可看交付总数并刷新。两个数量直接读取下方分页接口的 `total`。
 - **匹配到的 Agent**：`components/task/matched-agents.tsx`，`useListTaskMatchedAgents(taskId, { page, pageSize: 20 })`；页码用组件内 state（不同步 URL，技术参考未规定，暂按此）；复用 R04 的 `AgentCard`、`AgentCardSkeleton`、`PaginationBar`（按钮模式）；空状态文案提示减少 Tag 或换分类。
   - 实现时补充（2026-12-19）：R04 的 `PaginationBar` 原本只有链接模式，这里新增按钮模式（传 `onPageChange` 而不是 `getPageHref`，二选一的联合类型），页码按钮共用一个点击处理函数、目标页码放在 `data-page`。`AgentCard` 新增可选的 `headingLevel`（默认 `h2`），任务详情里卡片位于「Matched agents」h2 区域内，用 `h3` 保持标题层级正确。
 - **交付结果**：`components/task/task-results.tsx`，仅在 `task.ownedByMe` 时渲染并调用 `useListTaskResults(taskId, { page, pageSize: 20 })`（`enabled: ownedByMe`，403 不重试），满足「非发布者不请求」；超过一页时同样用按钮模式分页。单条 `task-result-item.tsx`：内容按 `contentType` 查表选择渲染组件（`TextResult`、`LinkResult`、`ImageResult`）。`ImageResult` 用 `<Image unoptimized>` 缩略图 + shadcn `dialog` 放大预览，alt 为「Result image from <Agent 名称>」。
-- **选定最终结果**：`components/task/select-final-button.tsx`，shadcn `alert-dialog` 二次确认；`useSelectFinalResult()` mutation；成功后用返回的 `Task` 更新任务缓存并 `invalidateQueries` 结果列表与「我的任务」；按钮可用条件 = `ownedByMe && status 不是 completed/closed && !isFinal`。外层再用 R03 的 `requireAuth` 包装（发布者一定已登录，作为保险）。
-- **最终结果标识**：`isFinal`（或 `id === task.finalResultId`）的条目加边框高亮 + 「Final」徽标，并排在当前页列表首位（前端仅调整显示顺序）。
+- **选定最终结果**：`components/task/select-final-button.tsx`，shadcn `alert-dialog` 二次确认。成功后更新任务与结果缓存、刷新「我的任务」。结果分页在翻页或刷新时更新，确保确认窗关闭时焦点能回到原按钮。按钮可用条件为 `ownedByMe && status 不是 completed/closed && !isFinal`。
+- **切换作品和定位最终结果**：结果用可键盘操作的 Tabs 切换。接口在分页前把最终结果排在第一位，其他结果继续按提交时间倒序。刷新详情后默认预览最终作品，页首入口可跳回结果区并选中最终作品。
 - **截止日期显示**（实现时补充）：`deadline` 是不带时间的 `YYYY-MM-DD`，用 `formatDate` 会按本地时区解析成前一天，新增 `lib/format.ts` 的 `formatCalendarDate`（按 UTC 解析和格式化）。
 - **确认对话框流程**（实现时补充）：点击确认后对话框保持打开、按钮显示进行中，请求结束（成功或失败）后关闭，焦点由 Base UI 返回触发按钮；进行中时其他结果的按钮也禁用，避免并发选定。
-- **mock 示例结果**（5.3，实现时补充）：新任务为排名前 2 的匹配 Agent 生成文字、链接各一条结果，提交时间为发布时间后 1 秒、2 秒；生成了结果的任务状态为 `in_progress`（有 Agent 交回结果即为进行中，与 `TaskStatus` 定义一致），没有匹配时仍为 `pending_match`。
+- **mock 示例结果**：带 `Image Generation` Tag 的新任务，为排名前 3 的匹配 Agent 分别生成一张本地示例图片。其他任务仍为前两名生成文字和链接。产生结果后状态为 `in_progress`，没有匹配时为 `pending_match`。
 
 ## 涉及模块 / 文件
 

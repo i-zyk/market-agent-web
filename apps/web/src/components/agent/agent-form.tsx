@@ -98,6 +98,18 @@ const TagHint = () => (
 	</Alert>
 );
 
+const ListingDescriptionHint = () => (
+	<>
+		{t.listingDescriptionHint}
+		<span className="mt-2 block">
+			<span className="text-foreground block font-medium">
+				{t.descriptionExampleLabel}
+			</span>
+			{t.descriptionExample}
+		</span>
+	</>
+);
+
 /**
  * 上传 / 编辑 Agent 的表单。字段失焦后校验；提交过一次后，输入变化即重新校验。
  * 错误就地显示，提交失败时焦点移到第一个出错字段；后端字段错误显示到对应字段。
@@ -295,7 +307,9 @@ export const AgentForm = ({
 							max: AGENT_DESCRIPTION_MAX,
 							value: countChars(field.state.value),
 						}}
-						description={t.descriptionHint}
+						description={
+							mode === "create" ? <ListingDescriptionHint /> : t.descriptionHint
+						}
 						error={visibleError(field.state.meta)}
 						id={ids.description}
 						label={t.description}

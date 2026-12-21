@@ -418,7 +418,7 @@ export const getListTaskResultsUrl = (taskId: string,
 }
 
 /**
- * 只有任务发布者能查看，其他用户返回 403。按提交时间从新到旧。
+ * 只有任务发布者能查看，其他用户返回 403。最终结果在分页前排到第一位，其余按提交时间从新到旧。
  * @summary 任务的交付结果
  */
 export const listTaskResults = async (taskId: string,
@@ -470,7 +470,7 @@ export type ListTaskResultsQueryError = ErrorType<BadRequestResponse | Unauthori
 
 
 /**
- * 只有任务发布者能查看，其他用户返回 403。按提交时间从新到旧。
+ * 只有任务发布者能查看，其他用户返回 403。最终结果在分页前排到第一位，其余按提交时间从新到旧。
  * @summary 任务的交付结果
  */
 export function useListTaskResults<TData = Awaited<ReturnType<typeof listTaskResults>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | UnexpectedErrorResponse>>(
@@ -485,7 +485,7 @@ export function useListTaskResults<TData = Awaited<ReturnType<typeof listTaskRes
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTaskResults>>, TError> }
 /**
- * 只有任务发布者能查看，其他用户返回 403。按提交时间从新到旧。
+ * 只有任务发布者能查看，其他用户返回 403。最终结果在分页前排到第一位，其余按提交时间从新到旧。
  * @summary 任务的交付结果
  */
 export function useListTaskResults<TData = Awaited<ReturnType<typeof listTaskResults>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | UnexpectedErrorResponse>>(
@@ -500,7 +500,7 @@ export function useListTaskResults<TData = Awaited<ReturnType<typeof listTaskRes
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTaskResults>>, TError> }
 /**
- * 只有任务发布者能查看，其他用户返回 403。按提交时间从新到旧。
+ * 只有任务发布者能查看，其他用户返回 403。最终结果在分页前排到第一位，其余按提交时间从新到旧。
  * @summary 任务的交付结果
  */
 export function useListTaskResults<TData = Awaited<ReturnType<typeof listTaskResults>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | UnexpectedErrorResponse>>(
@@ -509,7 +509,7 @@ export function useListTaskResults<TData = Awaited<ReturnType<typeof listTaskRes
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTaskResults>>, TError> }
 /**
- * 只有任务发布者能查看，其他用户返回 403。按提交时间从新到旧。
+ * 只有任务发布者能查看，其他用户返回 403。最终结果在分页前排到第一位，其余按提交时间从新到旧。
  * @summary 任务的交付结果
  */
 export function useListTaskResults<TData = Awaited<ReturnType<typeof listTaskResults>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | UnexpectedErrorResponse>>(

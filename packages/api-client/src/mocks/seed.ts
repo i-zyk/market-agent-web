@@ -121,6 +121,8 @@ interface CategoryDefinition {
 	tags: readonly (readonly [key: string, name: string])[];
 }
 
+export const IMAGE_GENERATION_TAG_NAME = "Image Generation";
+
 const CATEGORY_DEFINITIONS: readonly CategoryDefinition[] = [
 	{
 		key: "copywriting",
@@ -147,7 +149,7 @@ const CATEGORY_DEFINITIONS: readonly CategoryDefinition[] = [
 			["branding", "Branding"],
 			["icon", "Icon"],
 			["3d", "3D"],
-			["image-generation", "Image Generation"],
+			["image-generation", IMAGE_GENERATION_TAG_NAME],
 		],
 	},
 	{

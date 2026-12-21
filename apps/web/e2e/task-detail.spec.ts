@@ -3,7 +3,7 @@ import {
 	MOCK_USER,
 } from "@market-agent-web/api-client/mocks/auth";
 import { createSeedDatabase } from "@market-agent-web/api-client/mocks/seed";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
 import { E2E_API_URL } from "./constants";
@@ -12,6 +12,8 @@ const seed = createSeedDatabase();
 const VIEWPORT_HEIGHT = 900;
 const NARROW_WIDTH = 375;
 const WIDE_WIDTH = 1440;
+const RESULTS_FRAGMENT = /#task-results$/u;
+const GARDEN_IMAGE = /\/mock-results\/garden-/u;
 
 const findSeedTask = (title: string) => {
 	const task = seed.tasks.find((candidate) => candidate.title === title);
@@ -22,9 +24,6 @@ const findSeedTask = (title: string) => {
 };
 
 const walletTask = findSeedTask("Write English launch copy for a DeFi wallet");
-const SEED_RESULT_COUNT = seed.results.filter(
-	(result) => result.taskId === walletTask.id
-).length;
 
 /** 1×1 PNG。种子里的结果图片来自 picsum.photos，测试里用本地图片代替，不依赖外网。 */
 const PLACEHOLDER_PNG = Buffer.from(
@@ -54,38 +53,76 @@ const logInFromHeader = async (page: Page) => {
 	await expect(login).toBeHidden();
 };
 
-test("publisher previews an image and selects a final result", async ({
+const viewSubmission = async (results: Locator, artist: string) => {
+	const tab = results.getByRole("tab", { name: artist });
+	await tab.click();
+	await expect(tab).toHaveAttribute("aria-selected", "true");
+	const image = results.getByAltText(`Result image from ${artist}`);
+	await expect(image).toBeVisible();
+	await expect(image).toHaveJSProperty("complete", true);
+	await expect(image).not.toHaveJSProperty("naturalWidth", 0);
+	await expect(image).toHaveAttribute("src", GARDEN_IMAGE);
+	return await image.getAttribute("src");
+};
+
+test("publisher compares three image submissions and finds the final work after reload", async ({
 	page,
 }) => {
-	await page.setViewportSize({ width: WIDE_WIDTH, height: VIEWPORT_HEIGHT });
-	await page.goto(`/tasks/${walletTask.id}`);
-	await expect(
-		page.getByRole("heading", { level: 1, name: walletTask.title })
-	).toBeVisible();
-	await expect(page).toHaveTitle(`${walletTask.title} · Agent Market`);
+	const title = "Illustrate a kitten in a sunny garden";
+	const chosenArtist = "Render Room";
+	await page.setViewportSize({ width: NARROW_WIDTH, height: VIEWPORT_HEIGHT });
+	await page.goto("/tasks/new");
 	await logInFromHeader(page);
+	await page.getByLabel("Title").fill(title);
+	await page.getByRole("combobox", { name: "Category" }).click();
+	await page.getByRole("option", { name: "Design" }).click();
+	await page.getByRole("button", { name: "Image Generation" }).click();
+	await page
+		.getByLabel("Task description")
+		.fill(
+			"Draw a playful orange kitten in a sunny garden. Deliver one square illustration."
+		);
+	await page.getByLabel("Budget").fill("50");
+	await page.getByRole("button", { name: "Post task" }).click();
+	await expect(
+		page.getByRole("heading", { level: 1, name: title })
+	).toBeVisible();
 
-	const matched = page.getByRole("region", { name: "Matched agents" });
-	await expect(matched.getByRole("heading", { level: 3 })).toHaveCount(
-		walletTask.matchedAgentIds.length
-	);
+	const progress = page.getByRole("region", { name: "Task progress" });
+	await expect(progress.getByText("In progress")).toBeVisible();
+	await expect(progress.getByText("3", { exact: true })).toHaveCount(2);
+	await progress.getByRole("link", { name: "View results" }).click();
+	await expect(page).toHaveURL(RESULTS_FRAGMENT);
 
 	const results = page.getByRole("region", { name: "Results" });
+	const tabs = results.getByRole("tab");
+	await expect(tabs).toHaveCount(3);
+	const poster = await viewSubmission(results, "Poster Press");
+	const render = await viewSubmission(results, chosenArtist);
+	const mascot = await viewSubmission(results, "Mascot Maker");
+	expect(new Set([poster, render, mascot]).size).toBe(3);
+
+	// 从最后一个查看的作品用方向键切回待选作品。
+	await results.getByRole("tab", { name: "Mascot Maker" }).focus();
+	await page.keyboard.press("ArrowRight");
+	await expect(
+		results.getByRole("tab", { name: chosenArtist })
+	).toHaveAttribute("aria-selected", "true");
 	const open = results.getByRole("button", {
-		name: "Open the result image from Slogan Smith",
+		name: `Open the result image from ${chosenArtist}`,
 	});
 	await open.click();
 	const preview = page.getByRole("dialog", { name: "Image preview" });
 	await expect(preview).toBeVisible();
 	await expect(
-		preview.getByAltText("Result image from Slogan Smith")
+		preview.getByAltText(`Result image from ${chosenArtist}`)
 	).toBeVisible();
 	await page.keyboard.press("Escape");
 	await expect(preview).toBeHidden();
 	await expect(open).toBeFocused();
 
 	const chosen = results.getByRole("article", {
-		name: "Result from Thread Weaver",
+		name: `Result from ${chosenArtist}`,
 	});
 	await chosen.getByRole("button", { name: "Select as Final" }).click();
 	const confirm = page.getByRole("alertdialog");
@@ -96,22 +133,25 @@ test("publisher previews an image and selects a final result", async ({
 		chosen.getByRole("button", { name: "Select as Final" })
 	).toBeFocused();
 
-	await expect(page.getByRole("article").getByText("Completed")).toBeVisible();
+	await expect(progress.getByText("Completed")).toBeVisible();
 	await expect(chosen.getByText("Final", { exact: true })).toBeVisible();
-	await expect(results.getByRole("article").first()).toHaveAccessibleName(
-		"Result from Thread Weaver"
-	);
 	await expect(
 		results.getByRole("button", { name: "Select as Final" })
-	).toHaveCount(SEED_RESULT_COUNT);
-	await expect(
-		results.getByRole("button", { name: "Select as Final", disabled: false })
-	).toHaveCount(0);
+	).toBeDisabled();
+	await expectNoHorizontalScroll(page, NARROW_WIDTH);
 
-	await expectNoHorizontalScroll(page, WIDE_WIDTH);
-
+	// 切换到其他作品后刷新，默认仍打开最终作品。
+	await results.getByRole("tab", { name: "Mascot Maker" }).click();
 	await page.reload();
+	await expect(page).toHaveTitle(`${title} · Agent Market`);
+	await expect(progress.getByText("Completed")).toBeVisible();
+	await expect(
+		results.getByRole("tab", { name: chosenArtist })
+	).toHaveAttribute("aria-selected", "true");
+	await results.getByRole("tab", { name: "Poster Press" }).click();
+	await progress.getByRole("link", { name: "View final result" }).click();
 	await expect(chosen.getByText("Final", { exact: true })).toBeVisible();
+	await expect(chosen).toBeInViewport();
 });
 
 test("a guest sees only the task information and matched agents", async ({
@@ -230,7 +270,7 @@ test("a newly published task shows its fields and demo results", async ({
 	await expect(article).toContainText("Jan 31, 2099");
 	await expect(article).toContainText("In progress");
 	await expect(
-		page.getByRole("region", { name: "Results" }).getByRole("article")
+		page.getByRole("region", { name: "Results" }).getByRole("tab")
 	).toHaveCount(2);
 	await expectNoHorizontalScroll(page, NARROW_WIDTH);
 });
