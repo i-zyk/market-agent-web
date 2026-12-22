@@ -117,7 +117,7 @@ export const MarketFilters = ({ categories, controls }: MarketFiltersProps) => {
 			</CollapsibleTrigger>
 			<CollapsibleContent className="mt-3 space-y-3 border p-4 md:mt-0">
 				<div className="flex flex-col items-start gap-3 md:flex-row md:items-end">
-					<div className="w-full min-w-0 space-y-2 md:w-48">
+					<div className="flex w-full min-w-0 flex-col gap-2 md:w-48">
 						<p className="text-xs" id={categoryLabelId}>
 							{messages.market.category}
 						</p>

@@ -40,11 +40,12 @@ const MatchingMessage = ({
 	failed: boolean;
 	loading: boolean;
 }) => {
+	// 浏览器翻译可能替换文本节点，状态切换时只增删它们外层的元素。
 	if (loading) {
 		return (
 			<span className="text-muted-foreground inline-flex items-center gap-2">
 				<Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
-				{t.checking}
+				<span>{t.checking}</span>
 			</span>
 		);
 	}
@@ -57,7 +58,7 @@ const MatchingMessage = ({
 	if (count === 0) {
 		return (
 			<span className="text-amber-700 dark:text-amber-400">
-				{t.count(0)} {t.noneHint}
+				{`${t.count(0)} ${t.noneHint}`}
 			</span>
 		);
 	}
