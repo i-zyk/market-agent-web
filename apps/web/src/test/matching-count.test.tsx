@@ -59,6 +59,19 @@ const countRequests = (spy: ReturnType<typeof spyOnFetch>): URL[] =>
 const requestedTags = (url: URL): string[] =>
 	(url.searchParams.get("tagIds") ?? "").split(",").sort();
 
+/** Simulate browser translation replacing text nodes inside the status. */
+const wrapStatusText = (status: HTMLElement) => {
+	for (const span of status.querySelectorAll("span")) {
+		for (const child of Array.from(span.childNodes)) {
+			if (child.nodeType === Node.TEXT_NODE && child.textContent?.trim()) {
+				const wrapper = document.createElement("font");
+				wrapper.textContent = child.textContent;
+				span.replaceChild(wrapper, child);
+			}
+		}
+	}
+};
+
 afterEach(() => {
 	vi.restoreAllMocks();
 	toast.dismiss();
@@ -166,6 +179,21 @@ it("offers to adjust tags only when no agent matches", async () => {
 	expect(screen.queryByRole("button", { name: "Adjust tags" })).toBeNull();
 	await waitFor(() => expect(status.textContent).toContain("4 agents match"));
 	expect(screen.queryByRole("button", { name: "Adjust tags" })).toBeNull();
+});
+
+it("updates the status when browser translation has wrapped its text", async () => {
+	const update = renderCount(COPYWRITING, [EMAIL, CHINESE]);
+	const status = screen.getByRole("status");
+
+	await waitFor(() => expect(status.textContent).toContain("0 agents match"));
+	wrapStatusText(status);
+
+	update(COPYWRITING, [MARKETING_COPY, ENGLISH]);
+	expect(status.textContent).toContain("Checking matching agents…");
+	wrapStatusText(status);
+
+	await waitFor(() => expect(status.textContent).toContain("4 agents match"));
+	expect(screen.getByRole("status")).toBe(status);
 });
 
 it("shows a failure only inside the component, without a global toast", async () => {
