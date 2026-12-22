@@ -13,6 +13,13 @@
     "check-types": {
       "dependsOn": ["^check-types"]
     },
+    "transit": {
+      "dependsOn": ["^transit"]
+    },
+    "test": {
+      "dependsOn": ["transit"],
+      "outputs": []
+    },
     "dev": {
       "cache": false,
       "persistent": true
@@ -22,31 +29,13 @@
       "cache": false,
       "persistent": true,
       "passThroughEnv": ["*"]
-    },
-    "db:push": {
-      "cache": false,
-      "interactive": true
-    },
-    "db:generate": {
-      "cache": false,
-      "interactive": false
-    },
-    "db:migrate": {
-      "cache": false,
-      "interactive": true
-    },
-    "db:studio": {
-      "cache": false,
-      "persistent": true
     }
   },
   "globalEnv": [
-    "BETTER_AUTH_SECRET",
-    "BETTER_AUTH_URL",
     "CI",
-    "CORS_ORIGIN",
-    "DATABASE_URL",
-    "NEXT_PUBLIC_SERVER_URL",
+    "NEXT_PUBLIC_API_MOCK",
+    "NEXT_PUBLIC_API_URL",
+    "NEXT_PUBLIC_PRIVY_APP_ID",
     "NODE_ENV",
     "VERCEL",
     "VERCEL_ENV",

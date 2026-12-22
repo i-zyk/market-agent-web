@@ -1,6 +1,10 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
-  "extends": ["ultracite/biome/core", "ultracite/biome/react", "ultracite/biome/next"],
+  "extends": [
+    "ultracite/biome/core",
+    "ultracite/biome/react",
+    "ultracite/biome/next"
+  ],
   "vcs": {
     "enabled": false,
     "clientKind": "git",
@@ -9,7 +13,6 @@
   "files": {
     "ignoreUnknown": false,
     "includes": [
-      "**",
       "!**/.next",
       "!**/dist",
       "!**/.turbo",
@@ -27,14 +30,30 @@
       "!**/.svelte-kit",
       "!**/wrangler.jsonc",
       "!**/.source",
-      "!**/convex/_generated"
+      "!**/convex/_generated",
+      "!.agents",
+      "!.claude",
+      "!.workflow",
+      "!apps/web/src/env.ts",
+      "!**/*.md",
+      "!packages/api-client/src/generated",
+      "!apps/web/public/mockServiceWorker.js",
+      "!**/test-results",
+      "!**/playwright-report",
+      "!**/blob-report"
     ]
   },
   "formatter": {
     "enabled": true,
     "indentStyle": "tab"
   },
-  "assist": { "actions": { "source": { "organizeImports": "on" } } },
+  "assist": {
+    "actions": {
+      "source": {
+        "organizeImports": "on"
+      }
+    }
+  },
   "linter": {
     "enabled": true,
     "rules": {
@@ -71,5 +90,48 @@
     "parser": {
       "tailwindDirectives": true
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["packages/ui/src/components/**"],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "noLabelWithoutControl": "off",
+            "noNoninteractiveElementInteractions": "off",
+            "useKeyWithClickEvents": "off",
+            "useSemanticElements": "off"
+          },
+          "performance": {
+            "noJsxPropsBind": "off"
+          },
+          "style": {
+            "noExportedImports": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "packages/ui/src/components/alert-dialog.tsx",
+        "packages/ui/src/components/avatar.tsx",
+        "packages/ui/src/components/dialog.tsx",
+        "packages/ui/src/components/sheet.tsx",
+        "packages/ui/src/components/tabs.tsx"
+      ],
+      "formatter": { "enabled": false },
+      "assist": {
+        "actions": {
+          "source": { "organizeImports": "off", "useSortedAttributes": "off" }
+        }
+      },
+      "linter": {
+        "rules": {
+          "nursery": { "useTailwindSortedClasses": "off" },
+          "style": { "useImportType": "off" },
+          "suspicious": { "noLeakedRender": "off" }
+        }
+      }
+    }
+  ]
 }

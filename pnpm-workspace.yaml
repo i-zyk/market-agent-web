@@ -2,27 +2,40 @@ packages:
   - apps/*
   - packages/*
 allowBuilds:
+  "@reown/appkit@1.8.19": false
   esbuild: true
+  msw: false
   sharp: true
-  "@prisma/client": true
-  "@prisma/engines": true
-  prisma: true
 overrides:
   "@next/env": npm:@varlock/nextjs-integration@2.0.1
+  # The Reown patch preserves omitted wallet fields when using Zod 4.
+  "@reown/appkit-wallet@1.8.19>zod": 4.6.7
+  "@reown/appkit@1.8.19>semver": 7.8.6
+  "ws@8.21.0": 8.23.2
 catalog:
   zod: ^4.6.7
   typescript: ^6.0.3
   "@types/node": ^26.6.12
   varlock: 1.26.0
-  "@trpc/server": ^11.36.15
-  better-auth: 1.7.30
   lucide-react: ^1.92.0
   next-themes: ^0.4.6
   react: ^19.3.1
   react-dom: ^19.3.1
   sonner: ^2.0.8
-  "@trpc/client": ^11.36.15
   "@tailwindcss/postcss": ^4.3.5
   "@types/react": ^19.3.4
   "@types/react-dom": ^19.3.0
   tailwindcss: ^4.3.5
+  "@faker-js/faker": ^10.6.0
+  msw: ^2.15.0
+  orval: ^8.54.0
+  "@tanstack/react-query": ^5.108.7
+  vitest: ^5.1.2
+  vite: ^8.4.4
+  jsdom: ^31.3.0
+  "@testing-library/react": ^16.3.3
+  "@testing-library/dom": ^10.4.2
+  "@testing-library/user-event": ^14.6.15
+  "@playwright/test": ^1.66.1
+patchedDependencies:
+  "@reown/appkit-wallet@1.8.19": patches/@reown__appkit-wallet@1.8.19.patch

@@ -1,0 +1,33 @@
+{
+  "name": "@market-agent-web/api-client",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/generated/index.ts",
+    "./api-error": "./src/api-error.ts",
+    "./custom-fetch": "./src/custom-fetch.ts",
+    "./mocks/*": "./src/mocks/*.ts"
+  },
+  "scripts": {
+    "check-types": "tsc --noEmit",
+    "generate": "orval --config ./orval.config.ts",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@faker-js/faker": "catalog:",
+    "msw": "catalog:"
+  },
+  "devDependencies": {
+    "@market-agent-web/config": "workspace:*",
+    "@tanstack/react-query": "catalog:",
+    "@types/node": "catalog:",
+    "orval": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "@tanstack/react-query": "catalog:"
+  }
+}

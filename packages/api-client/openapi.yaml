@@ -1,0 +1,1028 @@
+openapi: 3.0.3
+info:
+  title: Market Agent API
+  version: 0.1.0
+  description: |
+    Web3 Agent 任务派发平台的接口约定（草稿）。
+
+    - 源头：`market-server` 建好前在本仓库起草，之后以 `market-server` 仓库的 `api/openapi.yaml` 为准。
+    - 字段 camelCase；时间为 ISO 8601 字符串；金额为十进制字符串；ID 为 UUID 字符串；枚举值为小写 snake_case。
+    - 列表接口统一使用 `page`、`pageSize` 分页，响应为 `{ items, total, page, pageSize }`；唯一例外是 `GET /categories`。
+    - 错误响应统一为 `Error`（`{ code, message, fieldErrors? }`）。
+    - 鉴权：`Authorization: Bearer <Privy access token>`。「可选登录」的接口带 token 时返回 `ownedByMe`、`usedByMe` 等个人字段。
+servers:
+  - url: http://localhost:8080
+    description: 本地 market-server
+tags:
+  - name: categories
+    description: 行业分类与 Tag
+  - name: agents
+    description: Agent 市场、上传、编辑、上下架，以及我上传的 Agent
+  - name: used-agents
+    description: 我在用的 Agent（USE FREE）
+  - name: tasks
+    description: 发布任务、任务详情、匹配结果、交付结果，以及我发布的任务
+
+paths:
+  /api/v1/categories:
+    get:
+      tags: [ categories ]
+      operationId: listCategories
+      summary: 全部行业分类及其 Tag
+      description: 分类表很小，一次返回全部分类，不分页（分页规则的唯一例外）。
+      responses:
+        "200":
+          description: 全部分类
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Category"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/agents:
+    get:
+      tags: [ agents ]
+      operationId: listAgents
+      summary: 已上架 Agent 列表
+      description: 只返回已上架的 Agent。带 token 时不改变结果，只是保持与其他接口一致的可选登录行为。
+      security:
+        - {}
+        - bearerAuth: []
+      parameters:
+        - name: categoryId
+          in: query
+          required: false
+          description: 行业分类 ID；不传表示全部分类。
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/TagIdsFilter"
+        - name: freeOnly
+          in: query
+          required: false
+          description: 为 true 时只返回免费 Agent。
+          schema:
+            type: boolean
+            default: false
+        - name: keyword
+          in: query
+          required: false
+          description: 按名称和描述做关键字搜索（不区分大小写）；空字符串视为不搜索。
+          schema:
+            type: string
+            maxLength: 100
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200":
+          description: Agent 分页列表
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentSummaryPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    post:
+      tags: [ agents ]
+      operationId: createAgent
+      summary: 上传 Agent
+      description: 上传后直接上架，作者为当前用户。
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentInput"
+      responses:
+        "201":
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnedAgent"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  # 放在 /agents/{agentId} 之前：mock handler 按顺序匹配，固定路径要先于路径参数。
+  /api/v1/agents/matching-count:
+    get:
+      tags: [ agents ]
+      operationId: getMatchingAgentCount
+      summary: 符合条件的 Agent 数量
+      description: |
+        按派单匹配规则（需求 4.1）统计：Agent 已上架、与给定分类相同、Agent 的 Tag 覆盖给定的全部 Tag。
+        发布任务前用来提示「当前有 N 个 Agent 符合条件」。
+      parameters:
+        - name: categoryId
+          in: query
+          required: true
+          description: 行业分类 ID。
+          schema:
+            type: string
+            format: uuid
+        - name: tagIds
+          in: query
+          required: true
+          description: Tag ID 列表，逗号分隔（如 `tagIds=a,b`）；Agent 必须拥有其中每一个 Tag。客户端可能把逗号编码为 `%2C`（orval 生成的 fetch 客户端经 `URLSearchParams` 序列化即如此），服务端和 mock 必须先对参数值做百分号解码、再按逗号拆分（Go 的 `url.Values`、浏览器的 `URLSearchParams` 默认如此）。
+          style: form
+          explode: false
+          schema:
+            type: array
+            minItems: 1
+            maxItems: 5
+            items:
+              type: string
+              format: uuid
+      responses:
+        "200":
+          description: 匹配数量
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MatchingAgentCount"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/agents/{agentId}:
+    parameters:
+      - $ref: "#/components/parameters/AgentId"
+    get:
+      tags: [ agents ]
+      operationId: getAgent
+      summary: Agent 详情
+      description: 不含接口地址（endpoint）。已下架的 Agent 只有作者本人能看到，其他人（包括未登录用户）返回 404。
+      security:
+        - {}
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Agent 详情
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentDetail"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    patch:
+      tags: [ agents ]
+      operationId: updateAgent
+      summary: 编辑 Agent
+      description: 只有作者本人能编辑，允许修改全部字段；请求体为完整的 `AgentInput`。
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentInput"
+      responses:
+        "200":
+          description: 编辑成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnedAgent"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/agents/{agentId}/status:
+    parameters:
+      - $ref: "#/components/parameters/AgentId"
+    patch:
+      tags: [ agents ]
+      operationId: updateAgentStatus
+      summary: 上架或下架 Agent
+      description: 只有作者本人能操作；重复设置为当前状态视为成功。下架不影响已建立的任务匹配。
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentStatusInput"
+      responses:
+        "200":
+          description: 修改成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnedAgent"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/me/agents:
+    get:
+      tags: [ agents ]
+      operationId: listMyAgents
+      summary: 我上传的 Agent
+      description: 包含已下架的 Agent 和接口地址，按创建时间从新到旧。
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200":
+          description: 我上传的 Agent 分页列表
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnedAgentPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/me/agents/{agentId}:
+    parameters:
+      - $ref: "#/components/parameters/AgentId"
+    get:
+      tags: [ agents ]
+      operationId: getMyAgent
+      summary: 我上传的某个 Agent（编辑用，含接口地址）
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Agent 详情（含接口地址）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnedAgent"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/me/used-agents:
+    get:
+      tags: [ used-agents ]
+      operationId: listUsedAgents
+      summary: 我在用的 Agent
+      description: 包含之后被下架的 Agent（`status` 为 `unlisted`），按添加时间从新到旧。
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200":
+          description: 在用 Agent 分页列表
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentDetailPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/me/used-agents/{agentId}:
+    parameters:
+      - $ref: "#/components/parameters/AgentId"
+    put:
+      tags: [ used-agents ]
+      operationId: addUsedAgent
+      summary: 添加到我在用的 Agent（USE FREE）
+      description: 幂等，已添加时再次调用也返回 204。只能添加免费且已上架的 Agent，否则返回 409。
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: 已添加
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags: [ used-agents ]
+      operationId: removeUsedAgent
+      summary: 从我在用的 Agent 移除
+      description: 幂等，未添加时调用也返回 204；已下架的 Agent 也可以移除。
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: 已移除
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/tasks:
+    post:
+      tags: [ tasks ]
+      operationId: createTask
+      summary: 发布任务
+      description: 发布者为当前用户。后端按派单匹配规则（需求 4.1）建立匹配；有匹配时状态为 `matched`，否则为 `pending_match`。
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaskInput"
+      responses:
+        "201":
+          description: 发布成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/tasks/{taskId}:
+    parameters:
+      - $ref: "#/components/parameters/TaskId"
+    get:
+      tags: [ tasks ]
+      operationId: getTask
+      summary: 任务详情
+      security:
+        - {}
+        - bearerAuth: []
+      responses:
+        "200":
+          description: 任务详情
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/tasks/{taskId}/matched-agents:
+    parameters:
+      - $ref: "#/components/parameters/TaskId"
+    get:
+      tags: [ tasks ]
+      operationId: listTaskMatchedAgents
+      summary: 任务已建立的匹配
+      description: |
+        返回发布任务时建立的匹配，包括之后被下架的 Agent（已匹配的任务不受下架影响）。
+        排序：多余 Tag 越少越靠前；相同时按上架时间从新到旧。
+      security:
+        - {}
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200":
+          description: 匹配到的 Agent 分页列表
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentSummaryPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/tasks/{taskId}/results:
+    parameters:
+      - $ref: "#/components/parameters/TaskId"
+    get:
+      tags: [ tasks ]
+      operationId: listTaskResults
+      summary: 任务的交付结果
+      description: 只有任务发布者能查看，其他用户返回 403。最终结果在分页前排到第一位，其余按提交时间从新到旧。
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200":
+          description: 交付结果分页列表
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskResultPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/tasks/{taskId}/results/{resultId}/select-final:
+    parameters:
+      - $ref: "#/components/parameters/TaskId"
+      - $ref: "#/components/parameters/ResultId"
+    post:
+      tags: [ tasks ]
+      operationId: selectFinalResult
+      summary: 选定最终结果
+      description: |
+        只有任务发布者能操作。成功后该结果 `isFinal` 为 true，任务状态变为 `completed`，返回更新后的任务。
+        任务已完成或已关闭时返回 409。
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: 选定成功，返回更新后的任务
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/me/tasks:
+    get:
+      tags: [ tasks ]
+      operationId: listMyTasks
+      summary: 我发布的任务
+      description: 按发布时间从新到旧。
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: 按状态筛选；不传表示全部状态。
+          schema:
+            $ref: "#/components/schemas/TaskStatus"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200":
+          description: 我发布的任务分页列表
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Privy access token（ES256 JWT，iss=privy.io，aud=Privy App ID）。
+
+  parameters:
+    Page:
+      name: page
+      in: query
+      required: false
+      description: 页码，从 1 开始。
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PageSize:
+      name: pageSize
+      in: query
+      required: false
+      description: 每页条数，默认 20，最大 100。
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    TagIdsFilter:
+      name: tagIds
+      in: query
+      required: false
+      description: Tag ID 列表，逗号分隔（如 `tagIds=a,b`），AND 语义：Agent 必须拥有其中每一个 Tag。不传或为空表示不按 Tag 筛选。客户端可能把逗号编码为 `%2C`（orval 生成的 fetch 客户端经 `URLSearchParams` 序列化即如此），服务端和 mock 必须先对参数值做百分号解码、再按逗号拆分（Go 的 `url.Values`、浏览器的 `URLSearchParams` 默认如此）。
+      style: form
+      explode: false
+      schema:
+        type: array
+        items:
+          type: string
+          format: uuid
+    AgentId:
+      name: agentId
+      in: path
+      required: true
+      description: Agent ID。格式非法时按不存在处理（404）。
+      schema:
+        type: string
+        format: uuid
+    TaskId:
+      name: taskId
+      in: path
+      required: true
+      description: 任务 ID。格式非法时按不存在处理（404）。
+      schema:
+        type: string
+        format: uuid
+    ResultId:
+      name: resultId
+      in: path
+      required: true
+      description: 交付结果 ID。
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    BadRequest:
+      description: 请求参数或请求体校验失败；字段错误放在 `fieldErrors`。
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Unauthorized:
+      description: 未登录或 token 无效。
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Forbidden:
+      description: 已登录但没有权限（例如不是作者或发布者）。
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotFound:
+      description: 资源不存在，或当前用户无权得知其存在。
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Conflict:
+      description: 与资源当前状态冲突（例如 Agent 已下架或不是免费、任务已完成）。
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    UnexpectedError:
+      description: 其他错误。
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+
+  schemas:
+    Error:
+      type: object
+      description: 统一错误响应。
+      required: [ code, message ]
+      properties:
+        code:
+          type: string
+          description: 机器可读的错误码，小写 snake_case，如 `validation_failed`、`unauthorized`、`forbidden`、`not_found`、`conflict`。
+          example: validation_failed
+        message:
+          type: string
+          description: 可直接展示给用户的错误说明。
+        fieldErrors:
+          type: array
+          description: 字段级错误，`field` 为请求体字段名（camelCase）。
+          items:
+            $ref: "#/components/schemas/FieldError"
+    FieldError:
+      type: object
+      required: [ field, message ]
+      properties:
+        field:
+          type: string
+          example: name
+        message:
+          type: string
+
+    PageMeta:
+      type: object
+      required: [ total, page, pageSize ]
+      properties:
+        total:
+          type: integer
+          minimum: 0
+          description: 符合条件的总条数。
+        page:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 100
+
+    Tag:
+      type: object
+      required: [ id, name, categoryId ]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        categoryId:
+          type: string
+          format: uuid
+    Category:
+      type: object
+      required: [ id, name, tags ]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        tags:
+          type: array
+          items:
+            $ref: "#/components/schemas/Tag"
+    CategoryRef:
+      type: object
+      required: [ id, name ]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+
+    AgentStatus:
+      type: string
+      enum: [ listed, unlisted ]
+    AgentSummary:
+      type: object
+      description: Agent 卡片信息（市场列表、任务匹配结果）。不含接口地址。
+      required:
+        [
+          id,
+          name,
+          category,
+          tags,
+          description,
+          payoutAddress,
+          isFree,
+          listedAt,
+        ]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        category:
+          $ref: "#/components/schemas/CategoryRef"
+        tags:
+          type: array
+          items:
+            $ref: "#/components/schemas/Tag"
+        description:
+          type: string
+          description: Agent 描述。
+        payoutAddress:
+          type: string
+          description: 收款钱包地址（EVM 地址），同时作为作者展示。
+          example: "0x12ab34cd56ef7890abcdef1234567890abcd89cd"
+        isFree:
+          type: boolean
+        listedAt:
+          type: string
+          format: date-time
+          description: 最近一次上架时间。
+    AgentDetail:
+      description: Agent 详情。不含接口地址。
+      allOf:
+        - $ref: "#/components/schemas/AgentSummary"
+        - type: object
+          required: [ authorDescription, status, ownedByMe, usedByMe ]
+          properties:
+            authorDescription:
+              type: string
+              description: 作者描述。
+            status:
+              $ref: "#/components/schemas/AgentStatus"
+            ownedByMe:
+              type: boolean
+              description: 当前用户是否作者；未登录时为 false。
+            usedByMe:
+              type: boolean
+              description: 当前用户是否已添加到在用列表；未登录时为 false。
+    OwnedAgent:
+      description: 作者本人看到的 Agent，含接口地址。只在作者本人的接口中返回。
+      allOf:
+        - $ref: "#/components/schemas/AgentDetail"
+        - type: object
+          required: [ endpoint ]
+          properties:
+            endpoint:
+              type: string
+              description: Agent 接口地址（https）。
+              example: https://agent.example.com/run
+    AgentInput:
+      type: object
+      description: 上传或编辑 Agent 的请求体。前端校验只为体验，以后端校验为准；长度按去掉首尾空白后的 Unicode 码点计数。
+      required:
+        [
+          name,
+          categoryId,
+          tagIds,
+          description,
+          authorDescription,
+          endpoint,
+          payoutAddress,
+          isFree,
+        ]
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 50
+        categoryId:
+          type: string
+          format: uuid
+        tagIds:
+          type: array
+          description: 必须都属于 `categoryId` 对应的分类。
+          minItems: 1
+          maxItems: 10
+          uniqueItems: true
+          items:
+            type: string
+            format: uuid
+        description:
+          type: string
+          minLength: 20
+          maxLength: 2000
+        authorDescription:
+          type: string
+          minLength: 10
+          maxLength: 500
+        endpoint:
+          type: string
+          format: uri
+          pattern: "^https://"
+          description: 必须是 `https://` 开头的合法 URL。
+        payoutAddress:
+          type: string
+          pattern: "^0x[0-9a-fA-F]{40}$"
+          description: EVM 地址。
+        isFree:
+          type: boolean
+    AgentStatusInput:
+      type: object
+      required: [ status ]
+      properties:
+        status:
+          $ref: "#/components/schemas/AgentStatus"
+    MatchingAgentCount:
+      type: object
+      required: [ count ]
+      properties:
+        count:
+          type: integer
+          minimum: 0
+
+    TaskStatus:
+      type: string
+      description: |
+        - `pending_match`：刚发布，还没有匹配到 Agent
+        - `matched`：有符合条件的 Agent
+        - `in_progress`：至少有一个 Agent 交回了结果
+        - `completed`：已选定最终结果
+        - `closed`：已关闭
+      enum: [ pending_match, matched, in_progress, completed, closed ]
+    Task:
+      type: object
+      required:
+        [
+          id,
+          title,
+          category,
+          tags,
+          description,
+          budget,
+          deadline,
+          status,
+          createdAt,
+          ownedByMe,
+          finalResultId,
+        ]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        category:
+          $ref: "#/components/schemas/CategoryRef"
+        tags:
+          type: array
+          items:
+            $ref: "#/components/schemas/Tag"
+        description:
+          type: string
+        budget:
+          type: string
+          description: 预算，十进制字符串，单位 USDC。第一版只记录，不托管资金。
+          example: "100.50"
+        deadline:
+          type: string
+          format: date
+          nullable: true
+          description: 截止日期（`YYYY-MM-DD`），没有截止日期时为 null。
+        status:
+          $ref: "#/components/schemas/TaskStatus"
+        createdAt:
+          type: string
+          format: date-time
+        ownedByMe:
+          type: boolean
+          description: 当前用户是否发布者；未登录时为 false。
+        finalResultId:
+          type: string
+          format: uuid
+          nullable: true
+          description: 最终结果 ID；未选定时为 null。
+    TaskInput:
+      type: object
+      description: 发布任务的请求体。前端校验只为体验，以后端校验为准；长度按去掉首尾空白后的 Unicode 码点计数。
+      required: [ title, categoryId, tagIds, description, budget ]
+      properties:
+        title:
+          type: string
+          minLength: 5
+          maxLength: 100
+        categoryId:
+          type: string
+          format: uuid
+        tagIds:
+          type: array
+          description: 必须都属于 `categoryId` 对应的分类。
+          minItems: 1
+          maxItems: 5
+          uniqueItems: true
+          items:
+            type: string
+            format: uuid
+        description:
+          type: string
+          minLength: 20
+          maxLength: 5000
+        budget:
+          type: string
+          pattern: "^[0-9]{1,18}(\\.[0-9]{1,2})?$"
+          description: 预算，十进制字符串，单位 USDC；必须大于 0，最多 2 位小数，整数部分最多 18 位。
+          example: "100.50"
+        deadline:
+          type: string
+          format: date
+          description: 截止日期（`YYYY-MM-DD`），不能早于今天；不传表示没有截止日期。「今天」由前端按用户浏览器本地日期判断，请求不带时区；后端只拒绝在任何时区都已过去的日期，即早于 UTC−12 当前日期的值，保证前端按任意本地日期判为合法的值后端都接受。
+
+    ResultContentType:
+      type: string
+      enum: [ text, link, image ]
+    AgentRef:
+      type: object
+      required: [ id, name ]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    TaskResult:
+      type: object
+      required:
+        [ id, taskId, agent, submittedAt, contentType, content, isFinal ]
+      properties:
+        id:
+          type: string
+          format: uuid
+        taskId:
+          type: string
+          format: uuid
+        agent:
+          $ref: "#/components/schemas/AgentRef"
+        submittedAt:
+          type: string
+          format: date-time
+        contentType:
+          $ref: "#/components/schemas/ResultContentType"
+        content:
+          type: string
+          description: "`text` 为纯文本；`link`、`image` 为 URL。"
+        isFinal:
+          type: boolean
+
+    AgentSummaryPage:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          required: [ items ]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/AgentSummary"
+    AgentDetailPage:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          required: [ items ]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/AgentDetail"
+    OwnedAgentPage:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          required: [ items ]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/OwnedAgent"
+    TaskPage:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          required: [ items ]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/Task"
+    TaskResultPage:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          required: [ items ]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/TaskResult"
